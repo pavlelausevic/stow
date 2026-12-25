@@ -7,6 +7,7 @@ import rs.lausevic.stow.data.db.StowDatabase
 import rs.lausevic.stow.data.db.TripDao
 import rs.lausevic.stow.data.db.TripEntity
 import rs.lausevic.stow.data.db.TripSectionEntity
+import rs.lausevic.stow.data.db.ruleColumns
 import rs.lausevic.stow.data.db.translatableSeedKey
 import rs.lausevic.stow.data.model.Accommodation
 import rs.lausevic.stow.data.model.QuantityRuleColumns
@@ -92,12 +93,7 @@ class TripComposer(
             val sectionId = sectionFor(seedItem.section) ?: return
 
             val rule = overrides[itemKey]?.let { QuantityRuleColumns.from(it) }
-                ?: QuantityRuleColumns(
-                    catalogItem.ruleType,
-                    catalogItem.rulePer,
-                    catalogItem.rulePlus,
-                    catalogItem.ruleCap,
-                )
+                ?: catalogItem.ruleColumns()
 
             tripDao.insertItem(
                 tripRepository.buildItem(

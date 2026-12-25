@@ -6,6 +6,7 @@ import rs.lausevic.stow.R
 import rs.lausevic.stow.data.db.TripEntity
 import rs.lausevic.stow.data.db.TripItemEntity
 import rs.lausevic.stow.data.db.TripSectionEntity
+import rs.lausevic.stow.data.model.Labels
 import rs.lausevic.stow.data.model.Bag
 import rs.lausevic.stow.data.model.ItemKind
 import rs.lausevic.stow.data.model.PackStatus
@@ -148,23 +149,9 @@ class PdfExporter(private val context: Context) {
     private fun metaLine(item: TripItemEntity): String? {
         val parts = buildList {
             if (item.kind == ItemKind.ITEM && item.bag != Bag.UNASSIGNED) add(bagLabel(item.bag))
-            if (item.ruleType == RuleType.PER_NIGHTS) {
-                val per = item.rulePer ?: 1
-                add(
-                    buildString {
-                        append(
-                            if (per == 1) {
-                                context.getString(R.string.quantity_per_nights, 1)
-                            } else {
-                                context.getString(R.string.quantity_per_nights_n, per)
-                            },
-                        )
-                        item.rulePlus?.takeIf { it > 0 }
-                            ?.let { append(context.getString(R.string.quantity_plus, it)) }
-                        item.ruleCap?.let { append(context.getString(R.string.quantity_cap, it)) }
-                    },
-                )
-            }
+            Labels.quantityRule(item.kind, item.ruleType, item.rulePer, item.rulePlus, item.ruleCap)
+                .takeIf { it.isNotEmpty() }
+                ?.let { parts -> add(parts.joinToString("") { context.getString(it.res, it.arg) }) }
             item.note?.takeIf { it.isNotBlank() }?.let(::add)
         }
         return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
@@ -192,14 +179,7 @@ class PdfExporter(private val context: Context) {
         add(listOfNotNull(where, who).joinToString(" · "))
     }
 
-    private fun bagLabel(bag: Bag): String = context.getString(
-        when (bag) {
-            Bag.CHECKED -> R.string.bag_checked
-            Bag.CARRY_ON -> R.string.bag_carry_on
-            Bag.PERSONAL -> R.string.bag_personal
-            Bag.UNASSIGNED -> R.string.bag_unassigned
-        },
-    )
+    private fun bagLabel(bag: Bag): String = context.getString(Labels.bag(bag))
 
     private fun loadFont(assetPath: String): TrueTypeFont =
         TrueTypeFont(context.assets.open(assetPath).use { it.readBytes() })

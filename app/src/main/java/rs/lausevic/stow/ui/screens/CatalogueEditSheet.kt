@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package rs.lausevic.stow.ui.screens
 
+import rs.lausevic.stow.data.db.ruleColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -50,6 +51,7 @@ import rs.lausevic.stow.AppContainer
 import rs.lausevic.stow.R
 import rs.lausevic.stow.data.PhotoStore
 import rs.lausevic.stow.data.db.CatalogItemEntity
+import rs.lausevic.stow.data.model.Labels
 import rs.lausevic.stow.data.model.Bag
 import rs.lausevic.stow.data.model.ItemKind
 import rs.lausevic.stow.data.model.QuantityRule
@@ -105,7 +107,7 @@ fun CatalogueEditSheet(
     var similar by remember { mutableStateOf<List<CatalogItemEntity>>(emptyList()) }
 
     val rule = remember(existing) {
-        existing?.let { QuantityRuleColumns(it.ruleType, it.rulePer, it.rulePlus, it.ruleCap).toRule() }
+        existing?.ruleColumns()?.toRule()
             ?: QuantityRule.Fixed(1)
     }
 
@@ -207,16 +209,7 @@ fun CatalogueEditSheet(
                 SegmentedControl(
                     options = Bag.entries,
                     selected = bag,
-                    label = {
-                        stringResource(
-                            when (it) {
-                                Bag.CHECKED -> R.string.bag_checked
-                                Bag.CARRY_ON -> R.string.bag_carry_on
-                                Bag.PERSONAL -> R.string.bag_personal
-                                Bag.UNASSIGNED -> R.string.bag_unassigned
-                            },
-                        )
-                    },
+                    label = { stringResource(Labels.bag(it)) },
                     onSelect = { bag = it },
                 )
             }

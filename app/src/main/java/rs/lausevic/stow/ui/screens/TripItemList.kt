@@ -34,6 +34,7 @@ import rs.lausevic.stow.R
 import rs.lausevic.stow.data.db.TravellerEntity
 import rs.lausevic.stow.data.db.TripItemEntity
 import rs.lausevic.stow.data.db.TripSectionEntity
+import rs.lausevic.stow.data.model.Labels
 import rs.lausevic.stow.data.model.Bag
 import rs.lausevic.stow.data.model.GroupBy
 import rs.lausevic.stow.data.model.ItemFilter
@@ -203,10 +204,10 @@ private fun groupsOf(
 ): List<Grouped> {
     val shared = stringResource(R.string.traveller_shared)
     val bagTitles = listOf(
-        Bag.CHECKED to stringResource(R.string.bag_checked),
-        Bag.CARRY_ON to stringResource(R.string.bag_carry_on),
-        Bag.PERSONAL to stringResource(R.string.bag_personal),
-        Bag.UNASSIGNED to stringResource(R.string.bag_unassigned),
+        Bag.CHECKED to stringResource(Labels.bag(Bag.CHECKED)),
+        Bag.CARRY_ON to stringResource(Labels.bag(Bag.CARRY_ON)),
+        Bag.PERSONAL to stringResource(Labels.bag(Bag.PERSONAL)),
+        Bag.UNASSIGNED to stringResource(Labels.bag(Bag.UNASSIGNED)),
     )
     return remember(sections, items, grouping, travellers, shared, bagTitles) {
         when (grouping) {
@@ -381,12 +382,8 @@ internal fun filterLabel(filter: ItemFilter): String = when (filter) {
 }
 
 @Composable
-private fun bagLabel(item: TripItemEntity): String? = when (item.bag) {
-    Bag.CHECKED -> stringResource(R.string.bag_checked)
-    Bag.CARRY_ON -> stringResource(R.string.bag_carry_on)
-    Bag.PERSONAL -> stringResource(R.string.bag_personal)
-    Bag.UNASSIGNED -> null
-}
+private fun bagLabel(item: TripItemEntity): String? =
+    if (item.bag == Bag.UNASSIGNED) null else stringResource(Labels.bag(item.bag))
 
 /**
  * Ljudski oblik količine se SASTAVLJA pri prikazu, iz zamrznutog pravila.
@@ -396,21 +393,7 @@ private fun bagLabel(item: TripItemEntity): String? = when (item.bag) {
  */
 @Composable
 private fun quantityLabel(item: TripItemEntity): String? {
-    if (item.kind == ItemKind.TASK) return null
-    return when (item.ruleType) {
-        RuleType.FIXED -> null
-        RuleType.UNSPECIFIED -> null
-        RuleType.PER_NIGHTS -> buildString {
-            val per = item.rulePer ?: 1
-            append(
-                if (per == 1) {
-                    stringResource(R.string.quantity_per_nights, 1)
-                } else {
-                    stringResource(R.string.quantity_per_nights_n, per)
-                },
-            )
-            item.rulePlus?.takeIf { it > 0 }?.let { append(stringResource(R.string.quantity_plus, it)) }
-            item.ruleCap?.let { append(stringResource(R.string.quantity_cap, it)) }
-        }
-    }
+    val parts = Labels.quantityRule(item.kind, item.ruleType, item.rulePer, item.rulePlus, item.ruleCap)
+    if (parts.isEmpty()) return null
+    return buildString { parts.forEach { append(stringResource(it.res, it.arg)) } }
 }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package rs.lausevic.stow.data.db
 
+import rs.lausevic.stow.data.model.QuantityRuleColumns
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -85,6 +86,9 @@ fun translatableSeedKey(seedKey: String?, userEdited: Boolean): String? =
     seedKey.takeUnless { userEdited }
 
 fun CatalogItemEntity.translatableSeedKey(): String? = translatableSeedKey(seedKey, userEdited)
+
+/** Pravilo količine stavke kataloga u kolonskom obliku — jedno mesto za ovo mapiranje. */
+fun CatalogItemEntity.ruleColumns() = QuantityRuleColumns(ruleType, rulePer, rulePlus, ruleCap)
 
 @Entity(tableName = "traveller", indices = [Index("uuid", unique = true)])
 data class TravellerEntity(
@@ -293,3 +297,6 @@ data class TripItemEntity(
     val sortOrder: Int = 0,
     val updatedAt: Long = System.currentTimeMillis(),
 )
+
+/** Zamrznuto pravilo stavke putovanja u kolonskom obliku. */
+fun TripItemEntity.ruleColumns() = QuantityRuleColumns(ruleType, rulePer, rulePlus, ruleCap)

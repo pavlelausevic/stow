@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package rs.lausevic.stow.data.repo
 
+import rs.lausevic.stow.data.db.ruleColumns
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import rs.lausevic.stow.data.db.CatalogDao
@@ -188,7 +189,7 @@ class TripRepository(
                 ),
             )
             tripDao.itemsInSection(section.id).forEach { item ->
-                val rule = QuantityRuleColumns(item.ruleType, item.rulePer, item.rulePlus, item.ruleCap)
+                val rule = item.ruleColumns()
                 tripDao.insertItem(
                     buildItem(
                         sectionId = newSectionId,
@@ -289,7 +290,7 @@ class TripRepository(
     ) {
         val order = (tripDao.itemsInSection(sectionId).maxOfOrNull { it.sortOrder } ?: -1) + 1
         val rule = catalogItem?.let {
-            QuantityRuleColumns(it.ruleType, it.rulePer, it.rulePlus, it.ruleCap)
+            it.ruleColumns()
         } ?: QuantityRuleColumns.from(QuantityRule.Unspecified)
 
         tripDao.insertItem(

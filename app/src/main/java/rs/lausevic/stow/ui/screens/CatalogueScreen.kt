@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import rs.lausevic.stow.AppContainer
 import rs.lausevic.stow.R
 import rs.lausevic.stow.data.db.CatalogItemEntity
+import rs.lausevic.stow.data.model.Labels
 import rs.lausevic.stow.data.model.CatalogSort
 import rs.lausevic.stow.data.model.ItemKind
 import rs.lausevic.stow.ui.components.BottomDestination
@@ -200,11 +201,10 @@ private fun CatalogueRow(item: CatalogItemEntity, onClick: () -> Unit) {
 private fun usageLine(item: CatalogItemEntity): String {
     val bag = when (item.kind) {
         ItemKind.TASK -> null
-        ItemKind.ITEM -> when (item.defaultBag) {
-            rs.lausevic.stow.data.model.Bag.CHECKED -> stringResource(R.string.bag_checked)
-            rs.lausevic.stow.data.model.Bag.CARRY_ON -> stringResource(R.string.bag_carry_on)
-            rs.lausevic.stow.data.model.Bag.PERSONAL -> stringResource(R.string.bag_personal)
-            rs.lausevic.stow.data.model.Bag.UNASSIGNED -> null
+        ItemKind.ITEM -> if (item.defaultBag == rs.lausevic.stow.data.model.Bag.UNASSIGNED) {
+            null
+        } else {
+            stringResource(Labels.bag(item.defaultBag))
         }
     }
     val usage = if (item.timesUsed == 0) {
