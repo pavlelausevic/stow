@@ -134,6 +134,9 @@ interface TravellerDao {
     @Query("SELECT * FROM traveller WHERE name = :name LIMIT 1")
     suspend fun byName(name: String): TravellerEntity?
 
+    @Query("SELECT * FROM traveller WHERE seedKey = :seedKey LIMIT 1")
+    suspend fun bySeedKey(seedKey: String): TravellerEntity?
+
     @Query("SELECT COUNT(*) FROM traveller")
     suspend fun count(): Int
 

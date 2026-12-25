@@ -17,6 +17,7 @@ import rs.lausevic.stow.data.model.PackStatus
 import rs.lausevic.stow.data.model.RuleType
 import rs.lausevic.stow.data.model.SectionPhase
 import rs.lausevic.stow.data.model.TripMode
+import rs.lausevic.stow.domain.TextMatching
 
 /*
  * Prenosni oblik. Veze se izražavaju UUID-ima, ne lokalnim `id`-jevima: `id` je
@@ -44,6 +45,7 @@ data class CatalogDto(
     val timesLeftBehind: Int = 0,
     val lastLeftBehindAt: Long? = null,
     val seedKey: String? = null,
+    val userEdited: Boolean = false,
     val isArchived: Boolean = false,
     val updatedAt: Long,
 )
@@ -54,6 +56,7 @@ data class TravellerDto(
     val name: String,
     val sortOrder: Int = 0,
     val updatedAt: Long,
+    val seedKey: String? = null,
 )
 
 @Serializable
@@ -163,11 +166,12 @@ fun CatalogItemEntity.toDto() = CatalogDto(
     timesLeftBehind = timesLeftBehind,
     lastLeftBehindAt = lastLeftBehindAt,
     seedKey = seedKey,
+    userEdited = userEdited,
     isArchived = isArchived,
     updatedAt = updatedAt,
 )
 
-fun TravellerEntity.toDto() = TravellerDto(uuid, name, sortOrder, updatedAt)
+fun TravellerEntity.toDto() = TravellerDto(uuid, name, sortOrder, updatedAt, seedKey)
 
 fun TemplateEntity.toDto() =
     TemplateDto(uuid, name, description, seedKey, isBuiltIn, sortOrder, updatedAt)
@@ -193,7 +197,8 @@ private val storedPhoto = Regex("photos/[A-Za-z0-9-]+\\.jpg")
 fun CatalogDto.toEntity() = CatalogItemEntity(
     uuid = uuid,
     name = name,
-    normalizedName = normalizedName,
+    // Računa se ovde, ne veruje se fajlu: po njemu se traže duplikati.
+    normalizedName = TextMatching.normalize(name),
     kind = enumOr(kind, ItemKind.ITEM),
     defaultBag = enumOr(defaultBag, Bag.UNASSIGNED),
     ruleType = enumOr(ruleType, RuleType.UNSPECIFIED),
@@ -209,12 +214,14 @@ fun CatalogDto.toEntity() = CatalogItemEntity(
     timesLeftBehind = timesLeftBehind,
     lastLeftBehindAt = lastLeftBehindAt,
     seedKey = seedKey,
+    userEdited = userEdited,
     isArchived = isArchived,
     updatedAt = updatedAt,
 )
 
-fun TravellerDto.toEntity() =
-    TravellerEntity(uuid = uuid, name = name, sortOrder = sortOrder, updatedAt = updatedAt)
+fun TravellerDto.toEntity() = TravellerEntity(
+    uuid = uuid, name = name, seedKey = seedKey, sortOrder = sortOrder, updatedAt = updatedAt,
+)
 
 fun TemplateDto.toEntity() = TemplateEntity(
     uuid = uuid,

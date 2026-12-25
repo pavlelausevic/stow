@@ -93,8 +93,8 @@ class CatalogRepository(
     }
 
     /**
-     * Izmena briše `seedKey`: od trenutka kada je korisnik dirao stavku, naziv je njegov
-     * i ne sme više da se prevodi pri promeni jezika.
+     * Izmena označava stavku kao korisnikovu (`userEdited`): naziv se više ne prevodi pri
+     * promeni jezika. `seedKey` OSTAJE, jer je identitet za sledeći seed i za uvoz.
      */
     suspend fun update(
         item: CatalogItemEntity,
@@ -120,7 +120,7 @@ class CatalogRepository(
                 defaultSection = section,
                 note = note?.takeIf { it.isNotBlank() },
                 photoPath = photoPath,
-                seedKey = null,
+                userEdited = true,
                 updatedAt = System.currentTimeMillis(),
             ),
         )

@@ -62,19 +62,37 @@ data class CatalogItemEntity(
     val timesLeftBehind: Int = 0,
     val lastLeftBehindAt: Long? = null,
     /**
-     * Ključ u seed JSON-u dok je stavka netaknuta. Dok postoji, naziv se čita za tekući
-     * jezik; čim korisnik izmeni stavku, briše se i naziv postaje njegov.
+     * Ključ u seed JSON-u. Ostaje zauvek, i posle izmene: on je identitet stavke za
+     * sledeći seed i za uvoz sa telefona na drugom jeziku. Da se brisao pri izmeni,
+     * sledeća `seedVersion` bi vratila izmenjenu stavku kao duplikat.
      */
     val seedKey: String? = null,
+    /**
+     * Korisnik je menjao stavku: naziv je njegov i ne prevodi se pri promeni jezika,
+     * a putovanja je dobijaju bez ključa. Vidi [translatableSeedKey].
+     */
+    val userEdited: Boolean = false,
     val isArchived: Boolean = false,
     val updatedAt: Long = System.currentTimeMillis(),
 )
+
+/**
+ * Ključ koji stavka putovanja sme da ponese iz kataloga: samo dok je naziv seed-ov.
+ * Izmenjena stavka nosi korisnikov naziv, pa ga promena jezika ne sme prepisati.
+ * Jedino mesto ovog pravila: katalog, šablon i čarobnjak ga svi zovu.
+ */
+fun translatableSeedKey(seedKey: String?, userEdited: Boolean): String? =
+    seedKey.takeUnless { userEdited }
+
+fun CatalogItemEntity.translatableSeedKey(): String? = translatableSeedKey(seedKey, userEdited)
 
 @Entity(tableName = "traveller", indices = [Index("uuid", unique = true)])
 data class TravellerEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val uuid: String = newUuid(),
     val name: String,
+    /** Ključ seed putnika ("Ja" / "Me" su isti putnik), za seed i uvoz na drugom jeziku. */
+    val seedKey: String? = null,
     val sortOrder: Int = 0,
     val updatedAt: Long = System.currentTimeMillis(),
 )

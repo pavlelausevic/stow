@@ -56,12 +56,13 @@ class SeedAndTransferTest {
             templateDao = db.templateDao(),
             tripDao = db.tripDao(),
             settings = SettingsStore(context),
+            database = db,
         )
         transfer = TransferRepository(
             db.catalogDao(), db.travellerDao(), db.templateDao(), db.tripDao(), db,
         )
-        trips = TripRepository(db.tripDao(), db.templateDao(), db.catalogDao())
-        composer = TripComposer(db.tripDao(), db.catalogDao(), seed, trips)
+        trips = TripRepository(db.tripDao(), db.templateDao(), db.catalogDao(), db)
+        composer = TripComposer(db.tripDao(), db.catalogDao(), seed, trips, db)
     }
 
     @After
@@ -330,7 +331,7 @@ class SeedAndTransferTest {
             .allowMainThreadQueries().build()
         val freshSeed = SeedRepository(
             context.assets, fresh.catalogDao(), fresh.travellerDao(), fresh.templateDao(),
-            fresh.tripDao(), SettingsStore(context),
+            fresh.tripDao(), SettingsStore(context), fresh,
         )
         val freshTransfer = TransferRepository(
             fresh.catalogDao(), fresh.travellerDao(), fresh.templateDao(), fresh.tripDao(), fresh,
@@ -351,6 +352,143 @@ class SeedAndTransferTest {
             fresh.catalogDao().bySeedKey("passport")!!.uuid,
         )
         fresh.close()
+    }
+
+    private fun freshDb() = Room.inMemoryDatabaseBuilder(context, StowDatabase::class.java)
+        .allowMainThreadQueries().build()
+
+    private fun seedFor(target: StowDatabase) = SeedRepository(
+        context.assets, target.catalogDao(), target.travellerDao(), target.templateDao(),
+        target.tripDao(), SettingsStore(context), target,
+    )
+
+    private fun transferFor(target: StowDatabase) = TransferRepository(
+        target.catalogDao(), target.travellerDao(), target.templateDao(), target.tripDao(), target,
+    )
+
+    @Test
+    fun `restoring onto a freshly seeded phone keeps counters and archived items`() = runBlocking {
+        applySeed()
+        val passport = db.catalogDao().bySeedKey("passport")!!
+        db.catalogDao().recordUse(passport.id)
+        db.catalogDao().recordLeftBehind(passport.id)
+        val towel = db.catalogDao().bySeedKey("swimsuit")!!
+        db.catalogDao().setArchived(towel.id, true)
+        val backup = transfer.export()
+
+        // Novi telefon: seed se upisuje POSLE pravljenja kopije.
+        Thread.sleep(5)
+        val fresh = freshDb()
+        seedFor(fresh).apply(seedFor(fresh).read())
+        transferFor(fresh).import(backup)
+
+        val restored = fresh.catalogDao().bySeedKey("passport")!!
+        assertEquals(1, restored.timesUsed)
+        assertEquals(1, restored.timesLeftBehind)
+        assertTrue("arhivirana stavka ostaje arhivirana", fresh.catalogDao().bySeedKey("swimsuit")!!.isArchived)
+        fresh.close()
+    }
+
+    @Test
+    fun `restoring a backup from a phone in another language duplicates nothing`() = runBlocking {
+        val previous = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.forLanguageTag("sr"))
+            applySeed()
+            val backup = transfer.export()
+
+            Locale.setDefault(Locale.ENGLISH)
+            val fresh = freshDb()
+            seedFor(fresh).apply(seedFor(fresh).read())
+            val catalogBefore = fresh.catalogDao().count()
+            val travellersBefore = fresh.travellerDao().count()
+            val templatesBefore = fresh.templateDao().count()
+            val sectionsBefore = fresh.templateDao().allSections().size
+            val entriesBefore = fresh.templateDao().allEntries().size
+
+            transferFor(fresh).import(backup)
+            transferFor(fresh).import(backup)
+
+            assertEquals("katalog", catalogBefore, fresh.catalogDao().count())
+            assertEquals("putnici", travellersBefore, fresh.travellerDao().count())
+            assertEquals("šabloni", templatesBefore, fresh.templateDao().count())
+            assertEquals("sekcije šablona", sectionsBefore, fresh.templateDao().allSections().size)
+            assertEquals("stavke šablona", entriesBefore, fresh.templateDao().allEntries().size)
+            fresh.close()
+        } finally {
+            Locale.setDefault(previous)
+        }
+    }
+
+    @Test
+    fun `importing the same backup twice duplicates no template`() = runBlocking {
+        applySeed()
+        val backup = transfer.export()
+        val fresh = freshDb()
+        seedFor(fresh).apply(seedFor(fresh).read())
+        val templates = fresh.templateDao().count()
+        val entries = fresh.templateDao().allEntries().size
+
+        transferFor(fresh).import(backup)
+        transferFor(fresh).import(transferFor(fresh).export())
+
+        assertEquals(templates, fresh.templateDao().count())
+        assertEquals(entries, fresh.templateDao().allEntries().size)
+        fresh.close()
+    }
+
+    @Test
+    fun `an edited seed item is not seeded again and keeps its name across languages`() = runBlocking {
+        val previous = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.forLanguageTag("sr"))
+            applySeed()
+            val catalog = rs.lausevic.stow.data.repo.CatalogRepository(db.catalogDao(), db.travellerDao())
+            val passport = db.catalogDao().bySeedKey("passport")!!
+            catalog.update(passport, name = "Moj pasoš")
+            val count = db.catalogDao().count()
+
+            applySeed()
+            assertEquals("izmenjena stavka se ne vraća kao duplikat", count, db.catalogDao().count())
+
+            Locale.setDefault(Locale.ENGLISH)
+            seed.relocalise()
+            applySeed()
+            assertEquals("Moj pasoš", db.catalogDao().bySeedKey("passport")!!.name)
+            assertEquals("putnici se ne dupliraju posle promene jezika", 2, db.travellerDao().count())
+            assertEquals(count, db.catalogDao().count())
+
+            val tripId = composer.compose(
+                TripComposer.Request("Split", null, null, null, Accommodation.HOTEL, emptySet()),
+            )
+            val item = trips.items(tripId).first { it.catalogItemId == passport.id }
+            assertEquals("Moj pasoš", item.title)
+            assertNull("putovanje ne nosi ključ izmenjene stavke", item.seedKey)
+        } finally {
+            Locale.setDefault(previous)
+        }
+    }
+
+    @Test
+    fun `an item edited before schema 3 gets its key back instead of a duplicate`() = runBlocking {
+        val previous = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.forLanguageTag("sr"))
+            applySeed()
+            val passport = db.catalogDao().bySeedKey("passport")!!
+            // Stara verzija je pri izmeni brisala ključ.
+            db.catalogDao().update(passport.copy(seedKey = null, note = "u fioci"))
+            val count = db.catalogDao().count()
+
+            applySeed()
+
+            assertEquals(count, db.catalogDao().count())
+            val adopted = db.catalogDao().bySeedKey("passport")!!
+            assertEquals(passport.id, adopted.id)
+            assertTrue(adopted.userEdited)
+        } finally {
+            Locale.setDefault(previous)
+        }
     }
 
     @Test

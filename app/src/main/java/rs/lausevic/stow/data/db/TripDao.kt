@@ -216,18 +216,6 @@ interface TripDao {
         """,
     )
     fun observeShoppingList(): Flow<List<ShoppingRow>>
-
-    /** Stavke koje su bile spakovane a nisu vraćene — ono što je stvarno ostalo iza tebe. */
-    @Query(
-        """
-        SELECT ti.* FROM trip_item ti
-        JOIN trip_section ts ON ts.id = ti.tripSectionId
-        WHERE ts.tripId = :tripId AND ti.isReturned = 0
-          AND (ti.packStatus = :packed OR ts.phase = 'RETURN')
-        ORDER BY ts.sortOrder, ti.sortOrder
-        """,
-    )
-    suspend fun leftBehind(tripId: Long, packed: String = PackStatus.PACKED.name): List<TripItemEntity>
 }
 
 data class TripProgressRow(

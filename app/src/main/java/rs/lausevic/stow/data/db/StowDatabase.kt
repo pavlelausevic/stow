@@ -26,7 +26,7 @@ import androidx.room.TypeConverters
         TripSectionEntity::class,
         TripItemEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -75,13 +75,29 @@ abstract class StowDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * 2 → 3: `catalog_item.userEdited` i `traveller.seedKey`.
+         *
+         * Izmena stavke je ranije BRISALA `seedKey`, pa je sledeća `seedVersion` vraćala
+         * izmenjenu stavku kao duplikat, a uvoz sa telefona na drugom jeziku nije imao po
+         * čemu da je poveže. Sada ključ ostaje, a "korisnik menjao" je zaseban flag.
+         * Ranije izmenjene stavke se ne mogu prepoznati ovde; seed ih nalazi po nazivu
+         * (`SeedRepository.apply`), a putnike po nazivu na oba jezika.
+         */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE catalog_item ADD COLUMN userEdited INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE traveller ADD COLUMN seedKey TEXT")
+            }
+        }
+
         fun build(context: Context): StowDatabase =
             Room.databaseBuilder(context.applicationContext, StowDatabase::class.java, NAME)
                 // Strani ključevi nisu ukras: TripItem.catalogItemId je SET_NULL, pa
                 // arhivirana stavka kataloga ne sme da odnese red putovanja sa sobom.
                 .setJournalMode(JournalMode.WRITE_AHEAD_LOGGING)
                 .addCallback(ForeignKeysOn)
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build()
 
         private val ForeignKeysOn = object : Callback() {

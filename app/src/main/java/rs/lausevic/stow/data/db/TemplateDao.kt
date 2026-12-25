@@ -75,6 +75,9 @@ interface TemplateDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertEntry(entry: TemplateEntryEntity): Long
 
+    @Update
+    suspend fun updateEntry(entry: TemplateEntryEntity)
+
     /**
      * Ceo šablon u jednom upitu, spojen sa katalogom.
      *
@@ -93,6 +96,7 @@ interface TemplateDao {
                e.ruleCapOverride AS ruleCapOverride,
                c.id AS catalogItemId, c.name AS catalogName, c.kind AS catalogKind,
                c.defaultBag AS catalogBag, c.note AS catalogNote, c.seedKey AS catalogSeedKey,
+               c.userEdited AS catalogUserEdited,
                c.ruleType AS catalogRuleType, c.rulePer AS catalogRulePer,
                c.rulePlus AS catalogRulePlus, c.ruleCap AS catalogRuleCap
         FROM template_section s
@@ -126,6 +130,7 @@ data class ResolvedTemplateEntry(
     val catalogBag: String,
     val catalogNote: String?,
     val catalogSeedKey: String?,
+    val catalogUserEdited: Boolean,
     val catalogRuleType: String,
     val catalogRulePer: Int?,
     val catalogRulePlus: Int?,

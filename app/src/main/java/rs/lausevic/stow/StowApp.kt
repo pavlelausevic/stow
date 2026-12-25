@@ -29,7 +29,7 @@ class AppContainer(context: Context) {
     }
 
     val trips: TripRepository by lazy {
-        TripRepository(database.tripDao(), database.templateDao(), database.catalogDao())
+        TripRepository(database.tripDao(), database.templateDao(), database.catalogDao(), database)
     }
 
     val seed: SeedRepository by lazy {
@@ -40,11 +40,12 @@ class AppContainer(context: Context) {
             templateDao = database.templateDao(),
             tripDao = database.tripDao(),
             settings = settings,
+            database = database,
         )
     }
 
     val composer: TripComposer by lazy {
-        TripComposer(database.tripDao(), database.catalogDao(), seed, trips)
+        TripComposer(database.tripDao(), database.catalogDao(), seed, trips, database)
     }
 
     val transfer: TransferRepository by lazy {

@@ -13,6 +13,10 @@ import rs.lausevic.stow.data.db.TripItemEntity
 import rs.lausevic.stow.data.db.TripProgressByTrip
 import rs.lausevic.stow.data.db.TripProgressRow
 import rs.lausevic.stow.data.db.TripSectionEntity
+import rs.lausevic.stow.data.db.StowDatabase
+import androidx.room.withTransaction
+import rs.lausevic.stow.domain.ReturnList
+import rs.lausevic.stow.data.db.translatableSeedKey
 import rs.lausevic.stow.data.model.Bag
 import rs.lausevic.stow.data.model.ItemKind
 import rs.lausevic.stow.data.model.PackStatus
@@ -26,6 +30,7 @@ class TripRepository(
     private val tripDao: TripDao,
     private val templateDao: TemplateDao,
     private val catalogDao: CatalogDao,
+    private val database: StowDatabase,
 ) {
 
     fun observeActive(): Flow<List<TripEntity>> = tripDao.observeActive()
@@ -60,7 +65,7 @@ class TripRepository(
         startDate: Long?,
         endDate: Long?,
         accommodation: rs.lausevic.stow.data.model.Accommodation,
-    ): Long {
+    ): Long = database.withTransaction {
         val nights = nightsBetween(startDate, endDate)
         val tripId = tripDao.insert(
             TripEntity(
@@ -120,13 +125,13 @@ class TripRepository(
                         .getOrDefault(Bag.UNASSIGNED),
                     ruleId = null,
                     sortOrder = itemOrder++,
-                    seedKey = row.catalogSeedKey,
+                    seedKey = translatableSeedKey(row.catalogSeedKey, row.catalogUserEdited),
                 ),
             )
             catalogDao.recordUse(row.catalogItemId)
         }
 
-        return tripId
+        tripId
     }
 
     /** Kopija ranijeg putovanja: ista struktura, sva stanja resetovana. */
@@ -136,7 +141,7 @@ class TripRepository(
         destination: String?,
         startDate: Long?,
         endDate: Long?,
-    ): Long {
+    ): Long = database.withTransaction {
         val source = tripDao.byId(sourceTripId) ?: error("Trip $sourceTripId not found")
         val tripId = tripDao.insert(
             TripEntity(
@@ -182,7 +187,7 @@ class TripRepository(
                 item.catalogItemId?.let { catalogDao.recordUse(it) }
             }
         }
-        return tripId
+        tripId
     }
 
     suspend fun createEmpty(
@@ -279,7 +284,7 @@ class TripRepository(
                 sortOrder = order,
                 // Iz kataloga dolazi i ključ: pre-setovana stavka je pre-setovana i kad
                 // je dodata ručno. Slobodan unos ga nema i ostaje kako je ukucan.
-                seedKey = catalogItem?.seedKey,
+                seedKey = catalogItem?.translatableSeedKey(),
             ),
         )
         catalogItem?.let { catalogDao.recordUse(it.id) }
@@ -392,16 +397,24 @@ class TripRepository(
      *
      * @return stavke koje su ostale iza tebe
      */
-    suspend fun finishTrip(tripId: Long): List<TripItemEntity> {
-        val leftBehind = tripDao.leftBehind(tripId)
+    suspend fun finishTrip(tripId: Long): List<TripItemEntity> = database.withTransaction {
+        // Zatvoreno putovanje se ne zatvara drugi put: brojači bi se uvećali još jednom.
+        val trip = tripDao.byId(tripId)
+        if (trip == null || trip.completedAt != null) return@withTransaction emptyList()
+        val leftBehind = leftBehindPreview(tripId)
         leftBehind.forEach { item -> item.catalogItemId?.let { catalogDao.recordLeftBehind(it) } }
         val now = System.currentTimeMillis()
         tripDao.setCompleted(tripId, now)
         tripDao.setArchived(tripId, true, now)
-        return leftBehind
+        leftBehind
     }
 
-    suspend fun leftBehindPreview(tripId: Long): List<TripItemEntity> = tripDao.leftBehind(tripId)
+    suspend fun leftBehindPreview(tripId: Long): List<TripItemEntity> {
+        val phases = tripDao.sections(tripId).associate { it.id to it.phase }
+        return ReturnList.leftBehind(tripDao.items(tripId)) {
+            phases[it.tripSectionId] ?: SectionPhase.PACKING
+        }
+    }
 
     companion object {
         /** Noći između dva epoch dana. Bez datuma nema broja — i to je tačan odgovor. */

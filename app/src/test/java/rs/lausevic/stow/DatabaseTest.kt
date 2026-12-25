@@ -48,7 +48,7 @@ class DatabaseTest {
         db = Room.inMemoryDatabaseBuilder(context, StowDatabase::class.java)
             .allowMainThreadQueries()
             .build()
-        trips = TripRepository(db.tripDao(), db.templateDao(), db.catalogDao())
+        trips = TripRepository(db.tripDao(), db.templateDao(), db.catalogDao(), db)
         catalog = CatalogRepository(db.catalogDao(), db.travellerDao())
     }
 
@@ -270,6 +270,27 @@ class DatabaseTest {
         assertEquals(0, db.catalogDao().byId(id)!!.timesLeftBehind)
     }
 
+
+    @Test
+    fun `a packed task is not counted as left behind`() = runBlocking {
+        val taskId = catalogItem("Zaliti biljke", kind = ItemKind.TASK)
+        val tripId = tripFromTemplate(template(taskId), nights = 3)
+        trips.setStatus(trips.items(tripId).single().id, PackStatus.PACKED)
+
+        assertTrue("zadatak se ne donosi kući", trips.finishTrip(tripId).isEmpty())
+        assertEquals(0, db.catalogDao().byId(taskId)!!.timesLeftBehind)
+    }
+
+    @Test
+    fun `a finished trip cannot be finished again`() = runBlocking {
+        val id = catalogItem("Punjač")
+        val tripId = tripFromTemplate(template(id), nights = 3)
+        trips.setStatus(trips.items(tripId).single().id, PackStatus.PACKED)
+
+        assertEquals(1, trips.finishTrip(tripId).size)
+        assertTrue("drugo zatvaranje ne broji ništa", trips.finishTrip(tripId).isEmpty())
+        assertEquals(1, db.catalogDao().byId(id)!!.timesLeftBehind)
+    }
 
     @Test
     fun `an item added later lands at the bottom and brings its catalogue defaults`() =

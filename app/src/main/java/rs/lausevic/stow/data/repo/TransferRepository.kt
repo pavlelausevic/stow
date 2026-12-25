@@ -13,13 +13,15 @@ import rs.lausevic.stow.data.db.TravellerDao
 import rs.lausevic.stow.data.db.TravellerEntity
 import rs.lausevic.stow.data.db.TripDao
 import rs.lausevic.stow.data.db.TripEntity
+import rs.lausevic.stow.domain.TextMatching
 
 /**
  * Puni JSON izvoz i uvoz. Pošto je `allowBackup=false`, ovo je JEDINA kopija koja postoji,
  * pa mora da radi pouzdano — i zato se testira povratnim putem (izvoz → uvoz → izvoz).
  *
  * Uvoz je aditivan i **nikad ne briše**. Poklapanje ide prvo po UUID-u, pa po prirodnom
- * ključu; ako se red poklopi po ključu a UUID-i se razlikuju, lokalni red PREUZIMA UUID
+ * ključu (katalog, putnici, šabloni: `seedKey`, pa naziv; sekcija šablona isto unutar
+ * svog šablona; stavka šablona po sekciji i stavci kataloga); ako se red poklopi po ključu a UUID-i se razlikuju, lokalni red PREUZIMA UUID
  * iz kopije i od tog trenutka su isti red zauvek. Sve u jednoj transakciji.
  */
 class TransferRepository(
@@ -147,30 +149,40 @@ class TransferRepository(
         database.withTransaction {
             val catalogByUuid = mutableMapOf<String, Long>()
             backup.catalog.forEach { dto ->
-                val existing = catalogDao.byUuid(dto.uuid)
-                    ?: catalogDao.allByNormalizedName(dto.normalizedName)
-                        // Prirodni kljuc je naziv PLUS seedKey. Dve seed stavke sa
-                        // razlicitim kljucevima su razlicite stvari ma koliko se isto
-                        // zvale, i spajanje bi tiho pojelo jednu od njih.
-                        .firstOrNull { it.seedKey == dto.seedKey }
+                val existing = matchCatalog(dto)
                 if (existing == null) {
                     catalogByUuid[dto.uuid] = catalogDao.insert(dto.toEntity())
                     added++
                 } else {
                     /*
-                     * Poklopili se po prirodnom kljucu a UUID-i se razlikuju.
-                     *
                      * IDENTITET se preuzima uvek, bez obzira koja je strana novija:
                      * lokalni red uzima UUID iz kopije i od sada su isti red zauvek.
                      * Da se usvajanje vezalo za `updatedAt`, dva reda bi ostala razdvojena
                      * i sledeci uvoz bi napravio duplikat.
                      *
                      * SADRZAJ ide za novijim `updatedAt` — lokalna izmena novija od kopije
-                     * se ne gazi.
+                     * se ne gazi. Brojaci su izuzetak: oni se samo uvecavaju, pa se uzima
+                     * veci, inace bi jedno putovanje na novom telefonu pre vracanja kopije
+                     * pojelo celu istoriju upotrebe.
                      */
                     val newer = dto.updatedAt >= existing.updatedAt
-                    val merged = if (newer) dto.toEntity() else existing
-                    catalogDao.update(merged.copy(id = existing.id, uuid = dto.uuid))
+                    val incoming = dto.toEntity()
+                    val merged = if (newer) incoming else existing
+                    catalogDao.update(
+                        merged.copy(
+                            id = existing.id,
+                            uuid = dto.uuid,
+                            seedKey = existing.seedKey ?: incoming.seedKey,
+                            // Kopija iz starije verzije nema ključ izmenjene stavke: njen
+                            // naziv je korisnikov i ne sme ga prevesti ključ lokalnog reda.
+                            userEdited = merged.userEdited ||
+                                (newer && incoming.seedKey == null && existing.seedKey != null),
+                            timesUsed = maxOf(existing.timesUsed, incoming.timesUsed),
+                            lastUsedAt = maxOfNullable(existing.lastUsedAt, incoming.lastUsedAt),
+                            timesLeftBehind = maxOf(existing.timesLeftBehind, incoming.timesLeftBehind),
+                            lastLeftBehindAt = maxOfNullable(existing.lastLeftBehindAt, incoming.lastLeftBehindAt),
+                        ),
+                    )
                     if (newer) updated++
                     catalogByUuid[dto.uuid] = existing.id
                 }
@@ -178,26 +190,41 @@ class TransferRepository(
 
             val travellerByUuid = mutableMapOf<String, Long>()
             backup.travellers.forEach { dto ->
-                val existing = travellerDao.byUuid(dto.uuid) ?: travellerDao.byName(dto.name)
+                val existing = travellerDao.byUuid(dto.uuid)
+                    ?: dto.seedKey?.let { travellerDao.bySeedKey(it) }
+                    ?: travellerDao.byName(dto.name)
                 if (existing == null) {
                     travellerByUuid[dto.uuid] = travellerDao.insert(dto.toEntity())
                     added++
                 } else {
                     val newer = dto.updatedAt >= existing.updatedAt
                     val merged = if (newer) dto.toEntity() else existing
-                    travellerDao.update(merged.copy(id = existing.id, uuid = dto.uuid))
+                    travellerDao.update(
+                        merged.copy(
+                            id = existing.id,
+                            uuid = dto.uuid,
+                            seedKey = existing.seedKey ?: dto.seedKey,
+                        ),
+                    )
                     if (newer) updated++
                     travellerByUuid[dto.uuid] = existing.id
                 }
             }
 
+            // Šabloni: UUID, pa seed ključ, pa naziv — isto kao katalog. Samo po UUID-u bi
+            // svaki uvoz na drugom telefonu dodao još jedan Hotel i Apartman, sa svim
+            // sekcijama i stavkama, i oni bi rasli u svakom sledećem izvozu.
             val templateByUuid = mutableMapOf<String, Long>()
+            val localTemplates = templateDao.all()
             backup.templates.forEach { dto ->
                 val existing = templateDao.byUuid(dto.uuid)
+                    ?: dto.seedKey?.let { key -> localTemplates.firstOrNull { it.seedKey == key } }
+                    ?: localTemplates.firstOrNull { it.seedKey == null && it.name == dto.name }
                 if (existing == null) {
                     templateByUuid[dto.uuid] = templateDao.insert(dto.toEntity())
                     added++
                 } else {
+                    if (existing.uuid != dto.uuid) templateDao.update(existing.copy(uuid = dto.uuid))
                     templateByUuid[dto.uuid] = existing.id
                 }
             }
@@ -205,12 +232,16 @@ class TransferRepository(
             val templateSectionByUuid = mutableMapOf<String, Long>()
             backup.templateSections.forEach { dto ->
                 val templateId = templateByUuid[dto.templateUuid] ?: return@forEach
+                val siblings = templateDao.sections(templateId)
                 val existing = templateDao.sectionByUuid(dto.uuid)
+                    ?: dto.seedKey?.let { key -> siblings.firstOrNull { it.seedKey == key } }
+                    ?: siblings.firstOrNull { it.seedKey == null && it.title == dto.title }
                 if (existing == null) {
                     templateSectionByUuid[dto.uuid] =
                         templateDao.insertSection(dto.toEntity(templateId))
                     added++
                 } else {
+                    if (existing.uuid != dto.uuid) templateDao.updateSection(existing.copy(uuid = dto.uuid))
                     templateSectionByUuid[dto.uuid] = existing.id
                 }
             }
@@ -218,9 +249,13 @@ class TransferRepository(
             backup.templateEntries.forEach { dto ->
                 val sectionId = templateSectionByUuid[dto.sectionUuid] ?: return@forEach
                 val catalogId = catalogByUuid[dto.catalogUuid] ?: return@forEach
-                if (templateDao.entryByUuid(dto.uuid) == null) {
+                val existing = templateDao.entryByUuid(dto.uuid)
+                    ?: templateDao.entries(sectionId).firstOrNull { it.catalogItemId == catalogId }
+                if (existing == null) {
                     templateDao.insertEntry(dto.toEntity(sectionId, catalogId))
                     added++
+                } else if (existing.uuid != dto.uuid) {
+                    templateDao.updateEntry(existing.copy(uuid = dto.uuid))
                 }
             }
 
@@ -270,6 +305,27 @@ class TransferRepository(
 
         return ImportResult(added, updated)
     }
+
+    /**
+     * Prirodni ključ stavke kataloga: UUID, pa `seedKey`, pa naziv među stavkama bez ključa.
+     *
+     * `seedKey` ide pre naziva jer je naziv seed stavke na jeziku telefona: kopija sa
+     * srpskog telefona vraćena na engleski bi po nazivu duplirala ceo katalog. Naziv nije
+     * jedinstven ("Kupaći kostim" je i stvar i podsetnik), pa se po nazivu spajaju samo
+     * stavke bez ključa — dve seed stavke sa različitim ključevima nikad.
+     */
+    private suspend fun matchCatalog(dto: CatalogDto): CatalogItemEntity? {
+        catalogDao.byUuid(dto.uuid)?.let { return it }
+        dto.seedKey?.let { key -> catalogDao.bySeedKey(key)?.let { return it } }
+        val sameName = catalogDao.allByNormalizedName(TextMatching.normalize(dto.name))
+        // Kopija iz verzije koja je brisala ključ pri izmeni: stavka bez ključa sme da se
+        // spoji i sa seed stavkom istog naziva, ali samo iste vrste (stvar ili zadatak).
+        return sameName.firstOrNull { it.seedKey == null }
+            ?: sameName.firstOrNull { dto.seedKey == null && it.kind.name == dto.kind }
+    }
+
+    private fun maxOfNullable(a: Long?, b: Long?): Long? =
+        if (a == null) b else if (b == null) a else maxOf(a, b)
 
     companion object {
         const val SCHEMA_VERSION = 1

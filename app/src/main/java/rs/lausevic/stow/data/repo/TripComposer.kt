@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 package rs.lausevic.stow.data.repo
 
+import androidx.room.withTransaction
 import rs.lausevic.stow.data.db.CatalogDao
+import rs.lausevic.stow.data.db.StowDatabase
 import rs.lausevic.stow.data.db.TripDao
 import rs.lausevic.stow.data.db.TripEntity
 import rs.lausevic.stow.data.db.TripSectionEntity
+import rs.lausevic.stow.data.db.translatableSeedKey
 import rs.lausevic.stow.data.model.Accommodation
 import rs.lausevic.stow.data.model.QuantityRuleColumns
 import rs.lausevic.stow.data.model.SectionPhase
@@ -25,6 +28,7 @@ class TripComposer(
     private val catalogDao: CatalogDao,
     private val seedRepository: SeedRepository,
     private val tripRepository: TripRepository,
+    private val database: StowDatabase,
 ) {
 
     data class Request(
@@ -36,7 +40,8 @@ class TripComposer(
         val activities: Set<TripActivity>,
     )
 
-    suspend fun compose(request: Request): Long {
+    /** U jednoj transakciji: prekid usred generisanja ne sme da ostavi pola liste. */
+    suspend fun compose(request: Request): Long = database.withTransaction {
         val nights = TripRepository.nightsBetween(request.startDate, request.endDate)
         val answers = WizardRules.Answers(request.accommodation, nights, request.activities)
         val rules = WizardRules.rulesFor(answers)
@@ -107,7 +112,7 @@ class TripComposer(
                     ruleId = ruleId,
                     ruleArgs = nights?.let { """{"nights":$it}""" },
                     sortOrder = tripDao.nextItemOrder(sectionId),
-                    seedKey = catalogItem.seedKey,
+                    seedKey = catalogItem.translatableSeedKey(),
                 ),
             )
             catalogDao.recordUse(catalogItem.id)
@@ -124,7 +129,7 @@ class TripComposer(
             rule.items.forEach { place(it, rule.id) }
         }
 
-        return tripId
+        tripId
     }
 
     /** Pregled pre generisanja: ista pravila, bez upisa. */
