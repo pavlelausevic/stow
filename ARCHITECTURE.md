@@ -29,6 +29,12 @@ rewrites exactly those rows — a hundred and forty seeded items are the same ob
 two names and were never the user's words. A row he typed has no key and is never
 rewritten; there is no translator here, only two lists.
 
+Editing a catalogue item does **not** clear its seed key: the key is the item's identity for
+the next seed version and for an import from a phone in the other language. Instead the item
+is marked `userEdited`; from then on its name is not relocalised, and trips receive it
+without a key. Before schema 3 an edit cleared the key; the seed finds such items by name in
+either language and gives the key back.
+
 The reason for the split is that a packing list is a historical record as much as a plan.
 If you rename "Punjač za telefon" to "GaN punjač" in March, the trip you took in January
 should still say what you actually packed.
@@ -108,13 +114,20 @@ any import code to use them. An auto-increment `id` is local and means something
 after an import on another device, so additive import needs a stable row identity, and
 retrofitting one later would mean a migration through every table.
 
-Import matches by UUID first, then by natural key. When a row matches by natural key but
-the UUIDs differ, the local row **adopts the UUID from the backup** and the two are the
-same row from then on. All of it runs in one transaction, and **import never deletes**.
+Import matches by UUID first, then by natural key: for catalogue items, travellers and
+templates the seed key, then the name; for a template section its seed key or title within
+its template; for a template entry its section and catalogue item. When a row matches by
+natural key but the UUIDs differ, the local row **adopts the UUID from the backup** and the
+two are the same row from then on. Content follows the newer `updatedAt`, except usage and
+left-behind counters, which take the larger value. Seeded rows are written with
+`updatedAt = 0`, so a backup restored onto a freshly installed phone always wins over them.
+All of it runs in one transaction, and **import never deletes**.
 
 ## Migrations
 
-The schema is at version 2. Version 1 shipped everything except the seed key on trip rows,
+The schema is at version 3. Version 3 adds `catalog_item.userEdited` and
+`traveller.seedKey` (see above); `MigrationTest` runs 1 → 2 → 3 against the exported
+schemas. Version 1 shipped everything except the seed key on trip rows,
 so the migration adds two nullable columns and backfills what it can: a trip item finds its
 key through `catalogItemId`, since the catalogue row already carries it. Trip sections could
 not be done in SQL — the migration tried matching their titles against the template, but the

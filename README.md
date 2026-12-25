@@ -85,7 +85,7 @@ widget is plain `RemoteViews`); no analytics, crash reporting, Firebase or Play 
 
 ## Tests
 
-`./gradlew check` runs 77 unit tests and the manifest check. Three of them are worth
+`./gradlew check` runs 87 unit tests and the manifest check. Three of them are worth
 pointing at:
 
 The PDF tests parse the **emitted bytes**, not the writer's internals — they walk the xref
