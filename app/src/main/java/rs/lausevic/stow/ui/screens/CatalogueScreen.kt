@@ -59,9 +59,9 @@ fun CatalogueScreen(
     var sort by remember { mutableStateOf(CatalogSort.MOST_USED) }
     var editing by remember { mutableStateOf<CatalogItemEntity?>(null) }
     var adding by remember { mutableStateOf(false) }
-    val items by container.catalog.observe(sort).collectAsState(initial = emptyList())
-    val itemCount by container.catalog.observeItemCount().collectAsState(initial = 0)
-    val taskCount by container.catalog.observeTaskCount().collectAsState(initial = 0)
+    val items by remember(sort) { container.catalog.observe(sort) }.collectAsState(initial = emptyList())
+    val itemCount by remember { container.catalog.observeItemCount() }.collectAsState(initial = 0)
+    val taskCount by remember { container.catalog.observeTaskCount() }.collectAsState(initial = 0)
 
     val grouped = remember(items) { items.groupBy { it.defaultSection.orEmpty() } }
 
@@ -142,10 +142,21 @@ fun CatalogueScreen(
     }
 
     if (adding) {
-        CatalogueEditSheet(container = container, existing = null, onDismiss = { adding = false })
+        CatalogueEditSheet(
+            container = container,
+            existing = null,
+            onDismiss = { adding = false },
+            // Umesto bliskog duplikata otvara se postojeća stavka, za izmenu.
+            onUseExisting = { editing = it },
+        )
     }
     editing?.let { item ->
-        CatalogueEditSheet(container = container, existing = item, onDismiss = { editing = null })
+        CatalogueEditSheet(
+            container = container,
+            existing = item,
+            onDismiss = { editing = null },
+            onUseExisting = { editing = it },
+        )
     }
 }
 

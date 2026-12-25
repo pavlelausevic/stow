@@ -74,6 +74,9 @@ interface TripDao {
     @Query("SELECT * FROM trip_section")
     suspend fun allSections(): List<TripSectionEntity>
 
+    @Query("SELECT * FROM trip_section")
+    fun observeAllSections(): Flow<List<TripSectionEntity>>
+
     @Query("SELECT * FROM trip_section WHERE uuid = :uuid")
     suspend fun sectionByUuid(uuid: String): TripSectionEntity?
 
@@ -116,6 +119,9 @@ interface TripDao {
 
     @Query("SELECT * FROM trip_item")
     suspend fun allItems(): List<TripItemEntity>
+
+    @Query("SELECT * FROM trip_item")
+    fun observeAllItems(): Flow<List<TripItemEntity>>
 
     @Query("SELECT * FROM trip_item WHERE id = :id")
     suspend fun itemById(id: Long): TripItemEntity?

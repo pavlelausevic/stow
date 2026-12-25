@@ -32,6 +32,7 @@ import rs.lausevic.stow.R
 import rs.lausevic.stow.data.db.TripEntity
 import rs.lausevic.stow.data.db.TripProgressByTrip
 import rs.lausevic.stow.data.model.Accommodation
+import rs.lausevic.stow.data.repo.TripRepository
 import rs.lausevic.stow.ui.components.BottomDestination
 import rs.lausevic.stow.ui.components.ButtonStyle
 import rs.lausevic.stow.ui.components.EmptyState
@@ -51,7 +52,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private data class TripRow(val trip: TripEntity, val progress: TripProgressByTrip?)
+private data class TripRow(val trip: TripEntity, val progress: TripProgressByTrip?, val leftBehind: Int)
 
 @Composable
 fun TripsScreen(
@@ -66,17 +67,18 @@ fun TripsScreen(
         combine(
             container.trips.observeAll(),
             container.trips.observeAllProgress(),
-        ) { trips, progress ->
+            container.trips.observeLeftBehindCounts(),
+        ) { trips, progress, leftBehind ->
             val byTrip = progress.associateBy { it.tripId }
-            trips.map { TripRow(it, byTrip[it.id]) }
+            trips.map { TripRow(it, byTrip[it.id], leftBehind[it.id] ?: 0) }
         }
     }
     val rows by flow.collectAsState(initial = emptyList())
 
-    val activeCount by container.trips.observeActiveCount().collectAsState(initial = 0)
-    val archivedCount by container.trips.observeArchivedCount().collectAsState(initial = 0)
-    val itemCount by container.catalog.observeItemCount().collectAsState(initial = 0)
-    val taskCount by container.catalog.observeTaskCount().collectAsState(initial = 0)
+    val activeCount by remember { container.trips.observeActiveCount() }.collectAsState(initial = 0)
+    val archivedCount by remember { container.trips.observeArchivedCount() }.collectAsState(initial = 0)
+    val itemCount by remember { container.catalog.observeItemCount() }.collectAsState(initial = 0)
+    val taskCount by remember { container.catalog.observeTaskCount() }.collectAsState(initial = 0)
 
     StowScreen(
         topBar = {
@@ -178,7 +180,7 @@ private fun TripTagCard(row: TripRow, onClick: () -> Unit) {
                         Modifier.padding(top = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
-                        val notReturned = (progress?.packed ?: 0) - (progress?.returned ?: 0)
+                        val notReturned = row.leftBehind
                         if (notReturned > 0) {
                             Pill(
                                 stringResource(R.string.trips_left_behind_count, notReturned),
@@ -244,7 +246,7 @@ private fun dateRange(trip: TripEntity): String {
     val end = trip.endDate?.let { LocalDate.ofEpochDay(it) }
     return when {
         start != null && end != null -> {
-            val nights = (end.toEpochDay() - start.toEpochDay()).toInt()
+            val nights = TripRepository.nightsBetween(trip.startDate, trip.endDate) ?: 0
             "${start.format(dayMonth)} – ${end.format(dayMonth)} · " +
                 pluralStringResource(R.plurals.nights_count, nights, nights)
         }

@@ -36,6 +36,7 @@ import rs.lausevic.stow.data.model.ItemFilter
 import rs.lausevic.stow.data.model.PackStatus
 import rs.lausevic.stow.data.model.SectionPhase
 import rs.lausevic.stow.data.model.TripMode
+import rs.lausevic.stow.data.repo.TripRepository
 import rs.lausevic.stow.domain.ReturnList
 import rs.lausevic.stow.domain.TextMatching
 import rs.lausevic.stow.ui.components.ButtonStyle
@@ -59,11 +60,17 @@ fun TripDetailScreen(
     onFinish: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    val trip by container.trips.observeById(tripId).collectAsState(initial = null)
-    val sections by container.trips.observeSections(tripId).collectAsState(initial = emptyList())
-    val items by container.trips.observeItems(tripId).collectAsState(initial = emptyList())
-    val travellers by container.catalog.observeTravellers().collectAsState(initial = emptyList())
-    val progress by container.trips.observeProgress(tripId).collectAsState(initial = null)
+    // Flow se pravi jednom po putovanju, ne pri svakoj rekompoziciji (svaki novi Flow je
+    // nov upit nad bazom).
+    val trip by remember(tripId) { container.trips.observeById(tripId) }.collectAsState(initial = null)
+    val sections by remember(tripId) { container.trips.observeSections(tripId) }
+        .collectAsState(initial = emptyList())
+    val items by remember(tripId) { container.trips.observeItems(tripId) }
+        .collectAsState(initial = emptyList())
+    val travellers by remember { container.catalog.observeTravellers() }
+        .collectAsState(initial = emptyList())
+    val progress by remember(tripId) { container.trips.observeProgress(tripId) }
+        .collectAsState(initial = null)
 
     var filter by remember { mutableStateOf(ItemFilter.ALL) }
     var explaining by remember { mutableStateOf<TripItemEntity?>(null) }
@@ -82,12 +89,24 @@ fun TripDetailScreen(
     val current = trip ?: return
     val returning = current.mode == TripMode.RETURNING
     // Pravilo količine se razrešava prema dužini putovanja — isto kao pri pravljenju.
-    val nights = current.startDate?.let { start ->
-        current.endDate?.let { end -> (end - start).toInt().takeIf { n -> n > 0 } }
+    val nights = TripRepository.nightsBetween(current.startDate, current.endDate)
+
+    // Povratak nema ni pretragu ni preuređivanje: upit koji ostane iz pakovanja bi
+    // krio stavke i kvario imenilac, a polje za njega se u povratku ne vidi.
+    LaunchedEffect(returning) {
+        if (returning) {
+            query = ""
+            searching = false
+            reordering = false
+        }
     }
 
-    val visible = remember(items, sections, filter, returning, query) {
+    val returnList = remember(items, sections) {
         val bySection = sections.associateBy { it.id }
+        ReturnList.build(items) { bySection[it.tripSectionId]?.phase ?: SectionPhase.PACKING }
+    }
+
+    val visible = remember(items, returnList, filter, returning, query) {
         // Pretraga ide preko normalizovanog naziva, pa „punjac" nađe „punjač" — ista
         // normalizacija koju koristi i poklapanje sličnih u katalogu.
         val needle = TextMatching.normalize(query)
@@ -95,10 +114,7 @@ fun TripDetailScreen(
             needle.isEmpty() || TextMatching.normalize(item.title).contains(needle)
 
         if (returning) {
-            val built = ReturnList.build(items) {
-                bySection[it.tripSectionId]?.phase ?: SectionPhase.PACKING
-            }
-            ReturnList.Result(built.included.filter(::matches), built.notTaken.filter(::matches))
+            ReturnList.Result(returnList.included.filter(::matches), returnList.notTaken.filter(::matches))
         } else {
             items.filter { item ->
                 matches(item) && when (filter) {
@@ -118,8 +134,8 @@ fun TripDetailScreen(
                     title = current.name,
                     subtitle = stringResource(
                         R.string.trip_returned_progress,
-                        progress?.returned ?: 0,
-                        visible.included.size,
+                        returnList.included.count { it.isReturned },
+                        returnList.included.size,
                     ),
                     onBack = onBack,
                     onExport = { exporting = true },
@@ -319,7 +335,14 @@ fun TripDetailScreen(
                 if (!returning && !reordering && grouping == GroupBy.SECTION) {
                     StowButton(
                         text = stringResource(R.string.trip_reorder),
-                        onClick = { reordering = true },
+                        onClick = {
+                            // Preuređuje se cela sekcija: sa filterom ili upitom bi redni
+                            // brojevi dobile samo vidljive stavke i pomešale se sa skrivenim.
+                            filter = ItemFilter.ALL
+                            query = ""
+                            searching = false
+                            reordering = true
+                        },
                         style = ButtonStyle.GHOST,
                         modifier = Modifier.weight(1f),
                     )
@@ -332,7 +355,9 @@ fun TripDetailScreen(
                         modifier = Modifier.weight(1f),
                     )
                 }
-                if (returning) {
+                // Zatvoreno putovanje se ne zatvara ponovo: brojači zaboravljanja bi se
+                // uvećali još jednom.
+                if (returning && current.completedAt == null) {
                     StowButton(
                         text = stringResource(R.string.trip_finish),
                         onClick = onFinish,

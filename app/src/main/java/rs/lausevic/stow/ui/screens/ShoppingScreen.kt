@@ -55,7 +55,7 @@ fun ShoppingScreen(
     onSelectTab: (BottomDestination) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    val rows by container.trips.observeShoppingList().collectAsState(initial = emptyList())
+    val rows by remember { container.trips.observeShoppingList() }.collectAsState(initial = emptyList())
     val grouped = remember(rows) { rows.groupBy { it.sectionTitle } }
     val tripCount = remember(rows) { rows.map { it.tripId }.distinct().size }
 

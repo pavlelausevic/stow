@@ -21,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
+import rs.lausevic.stow.ui.components.StowSheet
 import rs.lausevic.stow.ui.components.FieldBox
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
@@ -132,54 +133,38 @@ private fun HazardStripe() {
 @Composable
 internal fun WhyIsThisHereSheet(item: TripItemEntity, onDismiss: () -> Unit) {
     val c = StowTheme.state
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(Color(0x85101211))
-            .clickable(onClick = onDismiss),
-        contentAlignment = Alignment.BottomCenter,
-    ) {
+    StowSheet(onDismiss = onDismiss, spacing = 11.dp) {
+        Text(stringResource(R.string.why_title), style = MaterialTheme.typography.headlineSmall)
+        Text(
+            text = stringResource(R.string.why_body, item.title),
+            style = MaterialTheme.typography.bodyMedium,
+            color = c.ink2,
+        )
         Column(
             Modifier
                 .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.navigationBars)
-                .clip(StowShapes.sheet)
-                .background(MaterialTheme.colorScheme.surface)
-                .padding(horizontal = 18.dp, vertical = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(11.dp),
+                .clip(StowShapes.field)
+                .background(c.accentSoft)
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
-            Text(stringResource(R.string.why_title), style = MaterialTheme.typography.headlineSmall)
+            MicroLabel(stringResource(R.string.why_rule), color = c.accent)
             Text(
-                text = stringResource(R.string.why_body, item.title),
-                style = MaterialTheme.typography.bodyMedium,
-                color = c.ink2,
-            )
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(StowShapes.field)
-                    .background(c.accentSoft)
-                    .padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(3.dp),
-            ) {
-                MicroLabel(stringResource(R.string.why_rule), color = c.accent)
-                Text(
-                    text = item.ruleId.orEmpty(),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = c.ink,
-                )
-            }
-            Text(
-                text = ruleSentence(item.ruleId),
-                style = MaterialTheme.typography.bodyMedium,
-                color = c.ink2,
-            )
-            StowButton(
-                text = stringResource(R.string.action_ok),
-                onClick = onDismiss,
-                modifier = Modifier.fillMaxWidth(),
+                text = item.ruleId.orEmpty(),
+                style = MaterialTheme.typography.bodySmall,
+                color = c.ink,
             )
         }
+        Text(
+            text = ruleSentence(item.ruleId),
+            style = MaterialTheme.typography.bodyMedium,
+            color = c.ink2,
+        )
+        StowButton(
+            text = stringResource(R.string.action_ok),
+            onClick = onDismiss,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 
@@ -196,54 +181,38 @@ internal fun ViewOptionsSheet(
     onDismiss: () -> Unit,
 ) {
     val c = StowTheme.state
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(Color(0x85101211))
-            .clickable(onClick = onDismiss),
-        contentAlignment = Alignment.BottomCenter,
-    ) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.navigationBars)
-                .clip(StowShapes.sheet)
-                .background(MaterialTheme.colorScheme.surface)
-                .padding(horizontal = 18.dp, vertical = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Text(
-                stringResource(R.string.trip_view_options),
-                style = MaterialTheme.typography.headlineSmall,
-            )
+    StowSheet(onDismiss = onDismiss, spacing = 14.dp) {
+        Text(
+            stringResource(R.string.trip_view_options),
+            style = MaterialTheme.typography.headlineSmall,
+        )
 
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                MicroLabel(stringResource(R.string.trip_grouping))
-                SegmentedControl(
-                    options = GroupBy.entries,
-                    selected = grouping,
-                    label = {
-                        when (it) {
-                            GroupBy.SECTION -> stringResource(R.string.group_by_section)
-                            GroupBy.BAG -> stringResource(R.string.group_by_bag)
-                            GroupBy.TRAVELLER -> stringResource(R.string.group_by_traveller)
-                        }
-                    },
-                    onSelect = onGrouping,
-                )
-            }
-            // Redni broj stavke je po sekciji, pa dugmeta „Preuredi" u donjoj traci nema
-            // dok se gleda po torbi ili putniku. Rečenica stoji ovde da nestanak ne
-            // izgleda kao kvar.
-            if (grouping != GroupBy.SECTION) {
-                MicroLabel(stringResource(R.string.trip_reorder_only_sections), color = c.muted)
-            }
-            StowButton(
-                text = stringResource(R.string.action_ok),
-                onClick = onDismiss,
-                modifier = Modifier.fillMaxWidth(),
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            MicroLabel(stringResource(R.string.trip_grouping))
+            SegmentedControl(
+                options = GroupBy.entries,
+                selected = grouping,
+                label = {
+                    when (it) {
+                        GroupBy.SECTION -> stringResource(R.string.group_by_section)
+                        GroupBy.BAG -> stringResource(R.string.group_by_bag)
+                        GroupBy.TRAVELLER -> stringResource(R.string.group_by_traveller)
+                    }
+                },
+                onSelect = onGrouping,
             )
         }
+        // Redni broj stavke je po sekciji, pa dugmeta „Preuredi" u donjoj traci nema
+        // dok se gleda po torbi ili putniku. Rečenica stoji ovde da nestanak ne
+        // izgleda kao kvar.
+        if (grouping != GroupBy.SECTION) {
+            MicroLabel(stringResource(R.string.trip_reorder_only_sections), color = c.muted)
+        }
+        StowButton(
+            text = stringResource(R.string.action_ok),
+            onClick = onDismiss,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 
@@ -258,40 +227,24 @@ internal fun AssignTravellerSheet(
     onPick: (Long?) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(Color(0x85101211))
-            .clickable(onClick = onDismiss),
-        contentAlignment = Alignment.BottomCenter,
-    ) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.navigationBars)
-                .clip(StowShapes.sheet)
-                .background(MaterialTheme.colorScheme.surface)
-                .padding(horizontal = 18.dp, vertical = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(
-                stringResource(R.string.trip_assign),
-                style = MaterialTheme.typography.headlineSmall,
+    StowSheet(onDismiss = onDismiss, spacing = 12.dp) {
+        Text(
+            stringResource(R.string.trip_assign),
+            style = MaterialTheme.typography.headlineSmall,
+        )
+        ItemGroup {
+            AssignRow(
+                name = null,
+                selected = selectedId == null,
+                onClick = { onPick(null) },
             )
-            ItemGroup {
+            travellers.forEach { traveller ->
+                RowDivider()
                 AssignRow(
-                    name = null,
-                    selected = selectedId == null,
-                    onClick = { onPick(null) },
+                    name = traveller.name,
+                    selected = selectedId == traveller.id,
+                    onClick = { onPick(traveller.id) },
                 )
-                travellers.forEach { traveller ->
-                    RowDivider()
-                    AssignRow(
-                        name = traveller.name,
-                        selected = selectedId == traveller.id,
-                        onClick = { onPick(traveller.id) },
-                    )
-                }
             }
         }
     }

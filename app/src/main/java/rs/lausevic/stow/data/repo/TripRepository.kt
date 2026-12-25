@@ -2,6 +2,7 @@
 package rs.lausevic.stow.data.repo
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import rs.lausevic.stow.data.db.CatalogDao
 import rs.lausevic.stow.data.db.CatalogItemEntity
 import rs.lausevic.stow.data.db.ShoppingRow
@@ -44,6 +45,27 @@ class TripRepository(
     fun observeActiveCount(): Flow<Int> = tripDao.observeActiveCount()
     fun observeArchivedCount(): Flow<Int> = tripDao.observeArchivedCount()
     fun observeTemplates(): Flow<List<TemplateEntity>> = templateDao.observeAll()
+
+    /** Povratna lista jednog putovanja, po jedinom pravilu ([ReturnList]). */
+    fun observeReturnList(tripId: Long): Flow<ReturnList.Result> =
+        combine(tripDao.observeSections(tripId), tripDao.observeItems(tripId)) { sections, items ->
+            val phases = sections.associate { it.id to it.phase }
+            ReturnList.build(items) { phases[it.tripSectionId] ?: SectionPhase.PACKING }
+        }
+
+    /** Broj ostavljenih stavki po putovanju, za listu putovanja — isto pravilo kao zatvaranje. */
+    fun observeLeftBehindCounts(): Flow<Map<Long, Int>> =
+        combine(tripDao.observeAllSections(), tripDao.observeAllItems()) { sections, items ->
+            val byId = sections.associateBy { it.id }
+            items.groupBy { byId[it.tripSectionId]?.tripId }
+                .mapNotNull { (tripId, tripItems) ->
+                    tripId ?: return@mapNotNull null
+                    tripId to ReturnList.leftBehind(tripItems) {
+                        byId[it.tripSectionId]?.phase ?: SectionPhase.PACKING
+                    }.size
+                }
+                .toMap()
+        }
 
     suspend fun byId(id: Long): TripEntity? = tripDao.byId(id)
     suspend fun current(): TripEntity? = tripDao.current()

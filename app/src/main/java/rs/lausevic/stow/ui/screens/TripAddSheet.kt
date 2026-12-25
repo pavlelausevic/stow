@@ -42,6 +42,7 @@ import rs.lausevic.stow.data.db.CatalogItemEntity
 import rs.lausevic.stow.data.db.TripSectionEntity
 import rs.lausevic.stow.data.model.ItemKind
 import rs.lausevic.stow.data.model.SectionPhase
+import rs.lausevic.stow.ui.components.StowSheet
 import rs.lausevic.stow.ui.components.ButtonStyle
 import rs.lausevic.stow.ui.components.FieldBox
 import rs.lausevic.stow.ui.components.FilterRow
@@ -74,7 +75,7 @@ internal fun TripAddSheet(
 ) {
     val c = StowTheme.state
     val scope = rememberCoroutineScope()
-    val suggestions by container.trips.observeSuggestions(tripId)
+    val suggestions by remember(tripId) { container.trips.observeSuggestions(tripId) }
         .collectAsState(initial = emptyList())
 
     var name by remember { mutableStateOf("") }
@@ -105,118 +106,102 @@ internal fun TripAddSheet(
         similar = emptyList()
     }
 
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(Color(0x85101211))
-            .clickable(onClick = onDismiss),
-        contentAlignment = Alignment.BottomCenter,
-    ) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
-                .clip(StowShapes.sheet)
-                .background(MaterialTheme.colorScheme.surface)
-                .padding(horizontal = 18.dp, vertical = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(
-                stringResource(R.string.trip_add_item),
-                style = MaterialTheme.typography.headlineSmall,
-            )
+    StowSheet(onDismiss = onDismiss, imeAware = true, spacing = 12.dp) {
+        Text(
+            stringResource(R.string.trip_add_item),
+            style = MaterialTheme.typography.headlineSmall,
+        )
 
-            if (suggestions.isNotEmpty()) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    MicroLabel(stringResource(R.string.trip_add_often))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(suggestions.size) { index ->
-                            val candidate = suggestions[index]
-                            Box(Modifier.clickable { add(candidate, candidate.name) }) {
-                                Pill(candidate.name, tone = PillTone.ACCENT)
-                            }
-                        }
-                    }
-                }
-            }
-
-            FieldBox(
-                label = stringResource(R.string.catalogue_field_name),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                BasicTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    textStyle = LocalTextStyle.current.merge(
-                        MaterialTheme.typography.titleSmall.copy(
-                            color = MaterialTheme.colorScheme.onSurface,
-                        ),
-                    ),
-                    singleLine = true,
-                    cursorBrush = SolidColor(c.accent),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-
-            if (similar.isNotEmpty()) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    MicroLabel(stringResource(R.string.trip_add_from_catalogue))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(similar.size) { index ->
-                            val candidate = similar[index]
-                            Box(Modifier.clickable { add(candidate, candidate.name) }) {
-                                Pill(candidate.name, tone = PillTone.ACCENT)
-                            }
-                        }
-                    }
-                }
-            }
-
-            if (sections.size > 1) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    MicroLabel(stringResource(R.string.trip_add_section))
-                    FilterRow(
-                        options = sections,
-                        selected = section ?: sections.first(),
-                        label = { it.title },
-                        onSelect = { section = it },
-                    )
-                }
-            }
-
+        if (suggestions.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                MicroLabel(stringResource(R.string.trip_add_kind))
-                SegmentedControl(
-                    options = ItemKind.entries,
-                    selected = kind,
-                    label = {
-                        stringResource(
-                            if (it == ItemKind.ITEM) {
-                                R.string.catalogue_kind_item
-                            } else {
-                                R.string.catalogue_kind_task
-                            },
-                        )
-                    },
-                    onSelect = { kind = it },
-                )
+                MicroLabel(stringResource(R.string.trip_add_often))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(suggestions.size) { index ->
+                        val candidate = suggestions[index]
+                        Box(Modifier.clickable { add(candidate, candidate.name) }) {
+                            Pill(candidate.name, tone = PillTone.ACCENT)
+                        }
+                    }
+                }
             }
+        }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StowButton(
-                    text = stringResource(R.string.action_add),
-                    onClick = { add(null, name) },
-                    enabled = name.isNotBlank() && section != null,
-                    style = ButtonStyle.INK,
-                    modifier = Modifier.weight(1f),
-                )
-                StowButton(
-                    text = stringResource(R.string.trip_reorder_done),
-                    onClick = onDismiss,
-                    style = ButtonStyle.GHOST,
-                    modifier = Modifier.weight(1f),
+        FieldBox(
+            label = stringResource(R.string.catalogue_field_name),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            BasicTextField(
+                value = name,
+                onValueChange = { name = it },
+                textStyle = LocalTextStyle.current.merge(
+                    MaterialTheme.typography.titleSmall.copy(
+                        color = MaterialTheme.colorScheme.onSurface,
+                    ),
+                ),
+                singleLine = true,
+                cursorBrush = SolidColor(c.accent),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+
+        if (similar.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                MicroLabel(stringResource(R.string.trip_add_from_catalogue))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(similar.size) { index ->
+                        val candidate = similar[index]
+                        Box(Modifier.clickable { add(candidate, candidate.name) }) {
+                            Pill(candidate.name, tone = PillTone.ACCENT)
+                        }
+                    }
+                }
+            }
+        }
+
+        if (sections.size > 1) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                MicroLabel(stringResource(R.string.trip_add_section))
+                FilterRow(
+                    options = sections,
+                    selected = section ?: sections.first(),
+                    label = { it.title },
+                    onSelect = { section = it },
                 )
             }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            MicroLabel(stringResource(R.string.trip_add_kind))
+            SegmentedControl(
+                options = ItemKind.entries,
+                selected = kind,
+                label = {
+                    stringResource(
+                        if (it == ItemKind.ITEM) {
+                            R.string.catalogue_kind_item
+                        } else {
+                            R.string.catalogue_kind_task
+                        },
+                    )
+                },
+                onSelect = { kind = it },
+            )
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StowButton(
+                text = stringResource(R.string.action_add),
+                onClick = { add(null, name) },
+                enabled = name.isNotBlank() && section != null,
+                style = ButtonStyle.INK,
+                modifier = Modifier.weight(1f),
+            )
+            StowButton(
+                text = stringResource(R.string.trip_reorder_done),
+                onClick = onDismiss,
+                style = ButtonStyle.GHOST,
+                modifier = Modifier.weight(1f),
+            )
         }
     }
 }

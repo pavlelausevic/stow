@@ -14,7 +14,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,9 +28,9 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import rs.lausevic.stow.AppContainer
 import rs.lausevic.stow.R
-import rs.lausevic.stow.data.db.TripItemEntity
 import rs.lausevic.stow.data.model.ItemKind
 import rs.lausevic.stow.data.model.PackStatus
+import rs.lausevic.stow.domain.ReturnList
 import rs.lausevic.stow.ui.components.ButtonStyle
 import rs.lausevic.stow.ui.components.ItemGroup
 import rs.lausevic.stow.ui.components.ItemTitle
@@ -62,18 +61,16 @@ fun ReturnSummaryScreen(
     onClosed: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    val trip by container.trips.observeById(tripId).collectAsState(initial = null)
-    val progress by container.trips.observeProgress(tripId).collectAsState(initial = null)
-    var leftBehind by remember { mutableStateOf<List<TripItemEntity>>(emptyList()) }
+    val trip by remember(tripId) { container.trips.observeById(tripId) }.collectAsState(initial = null)
+    val returnList by remember(tripId) { container.trips.observeReturnList(tripId) }
+        .collectAsState(initial = ReturnList.Result(emptyList(), emptyList()))
     var closing by remember { mutableStateOf(false) }
 
-    LaunchedEffect(tripId) {
-        leftBehind = container.trips.leftBehindPreview(tripId)
-    }
-
     val c = StowTheme.state
-    val returned = progress?.returned ?: 0
-    val packed = progress?.packed ?: 0
+    // Brojilac i imenilac iz iste liste po istom pravilu: "X/Y" ne može preći Y.
+    val tracked = returnList.included.size
+    val returned = returnList.included.count { it.isReturned }
+    val leftBehind = returnList.included.filter { !it.isReturned }
 
     StowScreen(
         topBar = {
@@ -100,18 +97,14 @@ fun ReturnSummaryScreen(
                             style = MaterialTheme.typography.displaySmall,
                         )
                         Text(
-                            text = "/$packed",
+                            text = "/$tracked",
                             style = MaterialTheme.typography.headlineSmall,
                             color = c.muted,
                             modifier = Modifier.padding(start = 2.dp, bottom = 3.dp),
                         )
                     }
                     Box(Modifier.padding(top = 10.dp)) {
-                        ProgressStrip(
-                            done = returned,
-                            trackable = packed,
-                            blocked = (packed - returned).coerceAtLeast(0),
-                        )
+                        ProgressStrip(done = returned, trackable = tracked)
                     }
                 }
             }
@@ -185,7 +178,7 @@ fun ReturnSummaryScreen(
                             }
                         }
                     },
-                    enabled = !closing,
+                    enabled = !closing && trip?.completedAt == null,
                     modifier = Modifier.weight(1f),
                 )
             }

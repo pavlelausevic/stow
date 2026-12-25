@@ -173,7 +173,7 @@ class PdfExporter(private val context: Context) {
         val start = trip.startDate?.let { LocalDate.ofEpochDay(it) }
         val end = trip.endDate?.let { LocalDate.ofEpochDay(it) }
         if (start != null && end != null) {
-            val nights = (end.toEpochDay() - start.toEpochDay()).toInt()
+            val nights = TripRepository.nightsBetween(trip.startDate, trip.endDate) ?: 0
             // Broj noći bez reči je bio samo cifra na kraju reda: „… · 7". Množina ide
             // kroz `plurals`, pa srpski dobije „noć / noći" kako treba.
             val nightsLabel = context.resources.getQuantityString(
