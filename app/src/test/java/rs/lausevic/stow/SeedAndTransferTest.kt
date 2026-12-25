@@ -9,6 +9,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -21,6 +22,8 @@ import rs.lausevic.stow.data.model.Accommodation
 import rs.lausevic.stow.data.model.PackStatus
 import rs.lausevic.stow.data.model.ItemKind
 import rs.lausevic.stow.data.model.TripActivity
+import rs.lausevic.stow.data.repo.CatalogDto
+import rs.lausevic.stow.data.repo.toEntity
 import rs.lausevic.stow.data.repo.SeedRepository
 import rs.lausevic.stow.data.repo.TransferRepository
 import rs.lausevic.stow.data.repo.TripComposer
@@ -369,5 +372,16 @@ class SeedAndTransferTest {
         } catch (e: TransferRepository.BadFormat) {
             assertNotNull(e.message)
         }
+    }
+
+    @Test
+    fun `a photo path from a backup cannot point outside the photo folder`() {
+        val dto = CatalogDto(
+            uuid = "u", name = "x", normalizedName = "x", kind = "ITEM", defaultBag = "CHECKED",
+            ruleType = "FIXED", updatedAt = 1,
+        )
+        assertEquals("photos/ab-12.jpg", dto.copy(photoPath = "photos/ab-12.jpg").toEntity().photoPath)
+        assertNull(dto.copy(photoPath = "../databases/stow.db").toEntity().photoPath)
+        assertNull(dto.copy(photoPath = "photos/../databases/stow.db").toEntity().photoPath)
     }
 }

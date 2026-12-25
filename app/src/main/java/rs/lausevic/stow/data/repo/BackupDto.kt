@@ -188,6 +188,8 @@ fun TripEntity.toDto() = TripDto(
 
 // --- DTO -> entitet ---
 
+private val storedPhoto = Regex("photos/[A-Za-z0-9-]+\\.jpg")
+
 fun CatalogDto.toEntity() = CatalogItemEntity(
     uuid = uuid,
     name = name,
@@ -199,7 +201,8 @@ fun CatalogDto.toEntity() = CatalogItemEntity(
     rulePlus = rulePlus,
     ruleCap = ruleCap,
     defaultSection = defaultSection,
-    photoPath = photoPath,
+    // Putanja iz uvezenog fajla se kasnije čita i BRIŠE: prima se samo oblik koji pravi PhotoStore.
+    photoPath = photoPath?.takeIf(storedPhoto::matches),
     note = note,
     timesUsed = timesUsed,
     lastUsedAt = lastUsedAt,

@@ -98,7 +98,7 @@ fun ExportSheet(
             scope.launch {
                 runCatching {
                     withContext(Dispatchers.IO) {
-                        context.contentResolver.openOutputStream(uri)?.use { out ->
+                        context.contentResolver.openOutputStream(uri, "wt")?.use { out ->
                             file.inputStream().use { it.copyTo(out) }
                         } ?: error(uri.toString())
                     }

@@ -31,7 +31,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import rs.lausevic.stow.AppContainer
 import rs.lausevic.stow.BuildConfig
 import rs.lausevic.stow.R
@@ -80,7 +82,7 @@ fun SettingsScreen(
     val importFailedText = stringResource(R.string.import_failed, "")
     val badFormatText = stringResource(R.string.import_bad_format)
     val noBrowserText = stringResource(R.string.settings_no_browser)
-    val importedFormat = stringResource(R.string.import_done, 0, 0)
+    val importedFormat = stringResource(R.string.import_done)
     val badVersionFormat = stringResource(R.string.import_bad_version, 0)
 
     val exportLauncher = rememberLauncherForActivityResult(
@@ -90,7 +92,11 @@ fun SettingsScreen(
         scope.launch {
             runCatching {
                 val text = container.transfer.export()
-                context.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) }
+                withContext(Dispatchers.IO) {
+                    // "wt": samo "w" kod nekih provajdera ne skraćuje postojeći fajl.
+                    context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray()) }
+                        ?: error(uri.toString())
+                }
             }.onSuccess { message = exportedText }
                 .onFailure { message = exportFailedText + " " + it.message.orEmpty() }
         }
@@ -102,12 +108,13 @@ fun SettingsScreen(
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
             runCatching {
-                val text = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-                    ?: error("empty")
+                val text = withContext(Dispatchers.IO) {
+                    context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                        ?: error("empty")
+                }
                 container.transfer.import(text)
             }.onSuccess { result ->
-                message = importedFormat.replaceFirst("0", result.added.toString())
-                    .replaceFirst("0", result.updated.toString())
+                message = importedFormat.format(result.added, result.updated)
             }.onFailure { error ->
                 message = when (error) {
                     is TransferRepository.TooNew ->
