@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import rs.lausevic.stow.data.db.TravellerEntity
 import rs.lausevic.stow.data.model.GroupBy
-import rs.lausevic.stow.ui.components.ButtonStyle
 import rs.lausevic.stow.ui.components.ItemGroup
 import rs.lausevic.stow.ui.components.RowDivider
 import rs.lausevic.stow.ui.components.SegmentedControl

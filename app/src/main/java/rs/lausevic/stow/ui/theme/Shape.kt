@@ -13,14 +13,11 @@ import androidx.compose.ui.unit.dp
  * ispod nje), a fokus polja je unutrašnji prsten — nikad `outline`, koji ne poštuje oblik.
  */
 object StowShapes {
-    /** Kutija stanja. 7 na 19 dp je ~37 % — dovoljno zaobljeno, a i dalje očigledno kvadrat. */
-    val stateBox = RoundedCornerShape(7.dp)
     val field = RoundedCornerShape(16.dp)
     val group = RoundedCornerShape(18.dp)
     val card = RoundedCornerShape(18.dp)
     val panel = RoundedCornerShape(22.dp)
     val sheet = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-    val fab = RoundedCornerShape(20.dp)
     val pill = RoundedCornerShape(percent = 50)
 }
 

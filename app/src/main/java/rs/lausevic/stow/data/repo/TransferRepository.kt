@@ -9,14 +9,10 @@ import rs.lausevic.stow.data.db.CatalogItemEntity
 import rs.lausevic.stow.data.db.StowDatabase
 import rs.lausevic.stow.data.db.TemplateDao
 import rs.lausevic.stow.data.db.TemplateEntity
-import rs.lausevic.stow.data.db.TemplateEntryEntity
-import rs.lausevic.stow.data.db.TemplateSectionEntity
 import rs.lausevic.stow.data.db.TravellerDao
 import rs.lausevic.stow.data.db.TravellerEntity
 import rs.lausevic.stow.data.db.TripDao
 import rs.lausevic.stow.data.db.TripEntity
-import rs.lausevic.stow.data.db.TripItemEntity
-import rs.lausevic.stow.data.db.TripSectionEntity
 
 /**
  * Puni JSON izvoz i uvoz. Pošto je `allowBackup=false`, ovo je JEDINA kopija koja postoji,

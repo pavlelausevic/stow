@@ -5,7 +5,6 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
-import androidx.room.Transaction
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 import rs.lausevic.stow.data.model.PackStatus
@@ -75,9 +74,6 @@ interface TripDao {
     @Query("SELECT * FROM trip_section")
     suspend fun allSections(): List<TripSectionEntity>
 
-    @Query("SELECT * FROM trip_section WHERE id = :id")
-    suspend fun sectionById(id: Long): TripSectionEntity?
-
     @Query("SELECT * FROM trip_section WHERE uuid = :uuid")
     suspend fun sectionByUuid(uuid: String): TripSectionEntity?
 
@@ -86,9 +82,6 @@ interface TripDao {
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertSection(section: TripSectionEntity): Long
-
-    @Insert(onConflict = OnConflictStrategy.ABORT)
-    suspend fun insertSections(sections: List<TripSectionEntity>): List<Long>
 
     @Update
     suspend fun updateSection(section: TripSectionEntity)
@@ -138,9 +131,6 @@ interface TripDao {
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertItem(item: TripItemEntity): Long
-
-    @Insert(onConflict = OnConflictStrategy.ABORT)
-    suspend fun insertItems(items: List<TripItemEntity>): List<Long>
 
     @Update
     suspend fun updateItem(item: TripItemEntity)
@@ -226,11 +216,6 @@ interface TripDao {
         """,
     )
     fun observeShoppingList(): Flow<List<ShoppingRow>>
-
-    @Transaction
-    suspend fun deleteSectionWithItems(sectionId: Long) {
-        deleteSection(sectionId)
-    }
 
     /** Stavke koje su bile spakovane a nisu vraćene — ono što je stvarno ostalo iza tebe. */
     @Query(

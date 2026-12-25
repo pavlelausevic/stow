@@ -73,9 +73,6 @@ interface CatalogDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(item: CatalogItemEntity): Long
 
-    @Insert(onConflict = OnConflictStrategy.ABORT)
-    suspend fun insertAll(items: List<CatalogItemEntity>): List<Long>
-
     @Update
     suspend fun update(item: CatalogItemEntity)
 

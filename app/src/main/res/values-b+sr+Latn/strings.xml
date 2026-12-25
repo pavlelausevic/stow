@@ -8,18 +8,11 @@
     <string name="nav_settings">Podešavanja</string>
     <string name="action_back">Nazad</string>
     <string name="action_search">Pretraga</string>
-    <string name="action_sort">Sortiranje</string>
-    <string name="action_more">Još</string>
     <string name="action_add">Dodaj</string>
     <string name="action_save">Sačuvaj</string>
     <string name="action_cancel">Odustani</string>
     <string name="action_ok">U redu</string>
     <string name="action_edit">Izmeni</string>
-    <string name="action_archive">Arhiviraj</string>
-    <string name="action_delete">Obriši</string>
-    <string name="action_undo">Opozovi</string>
-    <string name="action_close">Zatvori</string>
-    <string name="action_share">Pošalji</string>
 
     <!-- Putovanja -->
     <string name="trips_title">Putovanja</string>
@@ -33,8 +26,6 @@
     <string name="trips_created_recently">napravljeno nedavno</string>
     <string name="trips_archived">arhivirano</string>
     <string name="trips_left_behind_count">%1$d ostavljeno</string>
-    <string name="trips_returned_on">vraćeno %1$s</string>
-    <string name="trips_nights">%1$d noći</string>
 
     <!-- Putovanje -->
     <string name="trip_mode_packing">Pakovanje</string>
@@ -43,8 +34,6 @@
     <string name="trip_returned_progress">%1$d/%2$d vraćeno</string>
     <string name="filter_all">Sve</string>
     <string name="filter_to_buy">Nabaviti</string>
-    <string name="filter_to_pack">Za pakovanje</string>
-    <string name="filter_packed">Spakovano</string>
     <string name="group_by_section">Po sekciji</string>
     <string name="group_by_bag">Po torbi</string>
     <string name="group_by_traveller">Po putniku</string>
@@ -63,15 +52,10 @@
     <string name="trip_reorder_done">Gotovo</string>
     <string name="trip_reorder_hint">Prevlači za hvataljku</string>
     <string name="trip_reorder_only_sections">Preuređivanje traži pogled po sekciji</string>
-    <string name="trip_tidy_explained">Prebacuje spakovano na dno, jednom</string>
-    <string name="trip_uncheck_all">Skini sve kvačice</string>
-    <string name="trip_complete_section">Označi celu sekciju</string>
-    <string name="trip_assign_section">Dodeli celu sekciju</string>
     <string name="trip_finish">Završi putovanje</string>
     <string name="trip_export_pdf">Izvezi u PDF</string>
     <string name="trip_add_item">Dodaj stavku</string>
     <string name="trip_search_hint">Pretraži ovo putovanje</string>
-    <string name="trip_suggestions">Često nosiš</string>
     <string name="trip_empty_title">Lista je prazna</string>
     <string name="trip_empty_body">Prazno putovanje je sasvim dobra polazna tačka. Dodaj sekciju ili povuci stavke iz kataloga.</string>
     <string name="trip_filter_empty_title">Nema pogodaka</string>
@@ -83,8 +67,6 @@
     <string name="state_to_buy">Nabaviti</string>
     <string name="state_packed">Spakovano</string>
     <string name="state_returned">Vraćeno</string>
-    <string name="state_mark_to_buy">Označi za nabavku</string>
-    <string name="state_bought">Kupljeno</string>
     <string name="a11y_item_state">%1$s, %2$s</string>
 
     <!-- Torbe -->
@@ -114,26 +96,17 @@
     <string name="wizard_destination">Odredište</string>
     <string name="wizard_accommodation">Smeštaj</string>
     <string name="wizard_nights">Noći</string>
-    <string name="wizard_travellers">Putnici</string>
     <string name="wizard_activities">Aktivnosti</string>
-    <string name="wizard_dates">Datumi</string>
-    <string name="wizard_start_date">Polazak</string>
-    <string name="wizard_end_date">Povratak</string>
     <string name="wizard_no_dates">Još bez datuma</string>
     <string name="wizard_rules_preview">Pravila koja će se primeniti</string>
     <string name="wizard_back">Nazad</string>
     <string name="wizard_next">Dalje</string>
     <string name="wizard_compose">Sastavi listu</string>
-    <string name="wizard_source">Kreni od</string>
-    <string name="wizard_source_template">Šablona</string>
-    <string name="wizard_source_trip">Ranijeg putovanja</string>
-    <string name="wizard_source_empty">Prazne liste</string>
 
     <!-- Zašto je ovo ovde -->
     <string name="why_title">Zašto je ovo ovde?</string>
     <string name="why_body">%1$s nije bilo u šablonu. Dodalo ga je jedno pravilo.</string>
     <string name="why_rule">Pravilo</string>
-    <string name="why_remove">Ukloni stavku</string>
     <string name="why_manual">Ovu stavku si dodao sam, pa nema pravila iza nje.</string>
     <string name="why_template">Stavka je došla iz šablona od kog si krenuo.</string>
 
@@ -151,8 +124,6 @@
     <string name="rule_core">Deo osnovne liste koja ide svuda.</string>
 
     <!-- Pravila količine -->
-    <string name="quantity_fixed">Fiksno · %1$d</string>
-    <string name="quantity_unspecified">Neodređeno</string>
     <string name="quantity_per_nights">%1$d po noći</string>
     <string name="quantity_per_nights_n">1 na %1$d noći</string>
     <string name="quantity_plus">, +%1$d</string>
@@ -164,7 +135,6 @@
     <string name="catalogue_sort_most_used">Najkorišćenije</string>
     <string name="catalogue_sort_unused">Nekorišćeno preko godinu</string>
     <string name="catalogue_sort_alphabetical">Po azbuci</string>
-    <string name="catalogue_filter_tasks">Zadaci</string>
     <string name="catalogue_used_times">korišćeno %1$d×</string>
     <string name="catalogue_last_used">poslednji put %1$s</string>
     <string name="catalogue_never_used">nikad korišćeno</string>
@@ -177,7 +147,6 @@
     <string name="catalogue_field_name">Naziv</string>
     <string name="catalogue_field_kind">Vrsta</string>
     <string name="catalogue_field_bag">Torba</string>
-    <string name="catalogue_field_quantity">Količina</string>
     <string name="catalogue_field_section">Sekcija</string>
     <string name="catalogue_field_note">Napomena</string>
     <string name="catalogue_field_photo">Fotografija</string>
@@ -186,40 +155,27 @@
     <string name="catalogue_photo_remove">Ukloni fotografiju</string>
     <string name="catalogue_kind_item">Predmet</string>
     <string name="catalogue_kind_task">Zadatak</string>
-    <string name="catalogue_archived">Arhivirano</string>
-    <string name="catalogue_restore">Vrati</string>
-    <string name="catalogue_archive_explained">Arhiviranje je drži van novih putovanja. Putovanja koja je već koriste ostaju netaknuta — ništa se nikad ne briše zaista.</string>
 
     <!-- Poklapanje sličnih -->
     <string name="fuzzy_title">Već postoji u katalogu?</string>
     <string name="fuzzy_body">Ovo liči na „%1$s“. Dodavanje bliskog duplikata je način na koji katalog postane haos.</string>
     <string name="fuzzy_use_existing">Uzmi ovu</string>
-    <string name="fuzzy_add_anyway">Ipak dodaj novu</string>
 
     <!-- Putnici -->
-    <string name="travellers_title">Putnici</string>
     <string name="traveller_shared">Zajedničko</string>
-    <string name="traveller_add">Dodaj putnika</string>
-    <string name="traveller_name">Ime</string>
     <string name="traveller_everyone">Svi</string>
-    <string name="travellers_empty_title">Nema putnika</string>
-    <string name="travellers_empty_body">Dva unosa ulaze pri prvom pokretanju. Dodaj bar jednog da bi dodela stavki opet radila.</string>
 
     <!-- Nabavka -->
     <string name="shopping_title">Nabavka</string>
     <string name="shopping_subtitle">%1$d stavki · %2$d putovanja</string>
     <string name="shopping_empty_title">Nema šta da se kupi</string>
     <string name="shopping_empty_body">Ništa na aktivnim putovanjima nije označeno za nabavku. Dugi pritisak na stavku je stavlja ovde.</string>
-    <string name="shopping_bought_note">kupljeno · vraćeno u listu za pakovanje</string>
-    <string name="shopping_export">Izvezi spisak</string>
 
     <!-- Povratak -->
     <string name="return_title">Kraj putovanja</string>
     <string name="return_summary_returned">Vraćeno</string>
     <string name="return_left_behind">Ostalo iza tebe</string>
     <string name="return_left_behind_none">Sve je došlo kući.</string>
-    <string name="return_first_time">prvi put</string>
-    <string name="return_now_total">sada ukupno %1$d puta</string>
     <string name="return_writeback">Oba se upisuju u katalog kao brojač zaboravljanja. Od sledećeg putovanja stoje na vrhu sekcije za povratak.</string>
     <string name="return_close_trip">Zatvori putovanje</string>
     <string name="return_empty_title">Nema šta da se pokupi</string>
@@ -237,7 +193,6 @@
     <string name="export_page_format_note">Strana za telefon staje na ekran; A4 je za štampu</string>
     <string name="export_include_to_buy">Uključi stavke za nabavku</string>
     <string name="export_include_to_buy_note">Dodaje zaseban blok na kraj</string>
-    <string name="export_summary">%1$d stavki · %2$d strane</string>
     <string name="export_interactive_note">Kvačice su prava polja obrasca — štikliraju se u bilo kom čitaču.</string>
     <string name="export_save">Sačuvaj</string>
     <string name="export_send">Pošalji</string>
@@ -263,8 +218,6 @@
     <string name="settings_export_note">JSON · jedina kopija koja postoji</string>
     <string name="settings_import">Uvoz</string>
     <string name="settings_import_note">Dodaje, nikad ne briše</string>
-    <string name="settings_travellers">Putnici</string>
-    <string name="settings_catalogue">Uredi katalog</string>
     <string name="settings_source">Izvorni kod na GitHub-u</string>
     <string name="settings_source_note">Otvara browser · bez mrežne dozvole</string>
     <string name="settings_licences">Licence</string>
@@ -289,30 +242,16 @@
     <string name="shortcut_shopping_long">Otvori spisak za nabavku</string>
 
     <!-- Greške i potvrde -->
-    <string name="error_name_required">Naziv je obavezan.</string>
     <string name="error_nights_range">Broj noći mora biti između 1 i 365.</string>
-    <string name="error_quantity_positive">Količina mora biti bar 1.</string>
-    <string name="deleted_with_undo">Obrisano „%1$s“</string>
-    <string name="section_deleted_with_undo">Obrisana sekcija „%1$s“</string>
 
     <!--
         Srpski ima tri oblika: one (1, 21, 31…), few (2–4, 22–24…), other (5–20, 25…).
         1 stavka / 2 stavke / 5 stavki.
     -->
-    <plurals name="items_count">
-        <item quantity="one">%1$d stavka</item>
-        <item quantity="few">%1$d stavke</item>
-        <item quantity="other">%1$d stavki</item>
-    </plurals>
     <plurals name="nights_count">
         <item quantity="one">%1$d noć</item>
         <item quantity="few">%1$d noći</item>
         <item quantity="other">%1$d noći</item>
-    </plurals>
-    <plurals name="trips_count">
-        <item quantity="one">%1$d putovanje</item>
-        <item quantity="few">%1$d putovanja</item>
-        <item quantity="other">%1$d putovanja</item>
     </plurals>
     <string name="licences_subtitle">Šta je tuđe i pod kojom licencom</string>
     <string name="licences_intro">Stow namerno ima malo zavisnosti, pa je i ovaj spisak dovoljno kratak da se pročita. Pisan je ručno, a ne generisan: generator bi ispisao trideset tranzitivnih AndroidX artefakata, a pitanje na koje ovaj ekran odgovara je šta je tuđe, ne šta je sve u classpath-u.</string>

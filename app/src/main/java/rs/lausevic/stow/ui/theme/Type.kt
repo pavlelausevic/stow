@@ -7,7 +7,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.sp
 
@@ -36,9 +35,6 @@ fun nunitoFamily(assets: AssetManager) = FontFamily(
     Font("fonts/nunito_semibold.ttf", assets, FontWeight.SemiBold),
     Font("fonts/nunito_bold.ttf", assets, FontWeight.Bold),
 )
-
-/** Tabularne cifre — sve što stoji u koloni mora da se poklopi. */
-val TabularFigures = FontVariation.Settings()
 
 private val TrimmedLineHeight = LineHeightStyle(
     alignment = LineHeightStyle.Alignment.Center,

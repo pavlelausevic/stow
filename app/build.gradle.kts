@@ -30,7 +30,6 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "1.0"
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         resourceConfigurations += setOf("en", "b+sr+Latn")
     }
 
@@ -88,7 +87,6 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.ktx)
-    implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.navigation.compose)
 
     implementation(platform(libs.androidx.compose.bom))
@@ -110,12 +108,6 @@ dependencies {
     testImplementation(libs.androidx.room.testing)
     testImplementation(libs.androidx.junit)
 
-    androidTestImplementation(libs.androidx.junit)
-    androidTestImplementation(libs.androidx.espresso.core)
-    androidTestImplementation(platform(libs.androidx.compose.bom))
-    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
-    androidTestImplementation(libs.androidx.room.testing)
-    debugImplementation(libs.androidx.compose.ui.test.manifest)
 }
 
 /*
@@ -190,7 +182,8 @@ androidComponents {
         // `matching` je lenj: ime zadatka za varijantu ne mora da postoji u trenutku
         // konfiguracije, a i dalje hocemo da `assemble` padne pre nego sto APK nastane.
         val assembleName = "assemble${variant.name.replaceFirstChar { it.uppercase() }}"
-        tasks.matching { it.name == assembleName || it.name == "check" }
+        val bundleName = "bundle${variant.name.replaceFirstChar { it.uppercase() }}"
+        tasks.matching { it.name == assembleName || it.name == bundleName || it.name == "check" }
             .configureEach { dependsOn(verify) }
     }
 }

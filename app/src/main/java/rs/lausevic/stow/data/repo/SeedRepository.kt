@@ -107,7 +107,6 @@ class SeedRepository(
     suspend fun relocalise() {
         val file = read()
         val sections = file.sections.associateBy { it.key }
-        val templates = file.templates.associateBy { it.key }
 
         file.items.forEach { seedItem ->
             val existing = catalogDao.bySeedKey(seedItem.key) ?: return@forEach
@@ -173,7 +172,6 @@ class SeedRepository(
             val title = sections[section.seedKey ?: return@forEach]?.resolve() ?: return@forEach
             if (section.title != title) tripDao.updateSection(section.copy(title = title))
         }
-        templates.size
     }
 
     fun read(): SeedFile =

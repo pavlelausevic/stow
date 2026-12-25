@@ -75,15 +75,6 @@ interface TemplateDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertEntry(entry: TemplateEntryEntity): Long
 
-    @Insert(onConflict = OnConflictStrategy.ABORT)
-    suspend fun insertEntries(entries: List<TemplateEntryEntity>): List<Long>
-
-    @Update
-    suspend fun updateEntry(entry: TemplateEntryEntity)
-
-    @Query("DELETE FROM template_entry WHERE id = :id")
-    suspend fun deleteEntry(id: Long)
-
     /**
      * Ceo šablon u jednom upitu, spojen sa katalogom.
      *
