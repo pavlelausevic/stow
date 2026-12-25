@@ -18,6 +18,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -72,15 +73,15 @@ fun TripDetailScreen(
     val progress by remember(tripId) { container.trips.observeProgress(tripId) }
         .collectAsState(initial = null)
 
-    var filter by remember { mutableStateOf(ItemFilter.ALL) }
+    var filter by rememberSaveable { mutableStateOf(ItemFilter.ALL) }
     var explaining by remember { mutableStateOf<TripItemEntity?>(null) }
-    var exporting by remember { mutableStateOf(false) }
-    var viewOptions by remember { mutableStateOf(false) }
-    var searching by remember { mutableStateOf(false) }
-    var adding by remember { mutableStateOf(false) }
-    var query by remember { mutableStateOf("") }
+    var exporting by rememberSaveable { mutableStateOf(false) }
+    var viewOptions by rememberSaveable { mutableStateOf(false) }
+    var searching by rememberSaveable { mutableStateOf(false) }
+    var adding by rememberSaveable { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
     var assigning by remember { mutableStateOf<TripItemEntity?>(null) }
-    var reordering by remember { mutableStateOf(false) }
+    var reordering by rememberSaveable { mutableStateOf(false) }
     // Pogled se seje iz podešavanja, pa se dalje menja za ovo putovanje — podešavanje je
     // podrazumevana vrednost, ne zaključana.
     var grouping by remember(settings.defaultGrouping) { mutableStateOf(settings.defaultGrouping) }

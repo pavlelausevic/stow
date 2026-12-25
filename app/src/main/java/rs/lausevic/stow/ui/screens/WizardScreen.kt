@@ -23,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -65,12 +66,12 @@ fun WizardScreen(
     onCreated: (Long) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    var step by remember { mutableIntStateOf(0) }
-    var name by remember { mutableStateOf("") }
-    var destination by remember { mutableStateOf("") }
-    var accommodation by remember { mutableStateOf(Accommodation.APARTMENT) }
-    var nightsText by remember { mutableStateOf("7") }
-    var activities by remember { mutableStateOf(emptySet<TripActivity>()) }
+    var step by rememberSaveable { mutableIntStateOf(0) }
+    var name by rememberSaveable { mutableStateOf("") }
+    var destination by rememberSaveable { mutableStateOf("") }
+    var accommodation by rememberSaveable { mutableStateOf(Accommodation.APARTMENT) }
+    var nightsText by rememberSaveable { mutableStateOf("7") }
+    var activities by rememberSaveable { mutableStateOf(emptySet<TripActivity>()) }
     var working by remember { mutableStateOf(false) }
 
     val nights = nightsText.toIntOrNull()?.takeIf { it in 1..365 }
@@ -248,8 +249,8 @@ private fun RulePreview(rules: List<WizardRules.Rule>) {
 fun ruleSentence(ruleId: String?): String = when (ruleId) {
     WizardRules.RULE_CORE -> stringResource(R.string.rule_core)
     WizardRules.RULE_HOTEL -> stringResource(R.string.rule_accommodation_hotel)
-    WizardRules.RULE_APARTMENT, WizardRules.RULE_CAMPING ->
-        stringResource(R.string.rule_accommodation_apartment)
+    WizardRules.RULE_APARTMENT -> stringResource(R.string.rule_accommodation_apartment)
+    WizardRules.RULE_CAMPING -> stringResource(R.string.rule_accommodation_camping)
     WizardRules.RULE_NIGHTS_GTE5 -> stringResource(R.string.rule_nights_gte5)
     WizardRules.RULE_NIGHTS_GTE14 -> stringResource(R.string.rule_nights_gte14)
     WizardRules.RULE_BEACH -> stringResource(R.string.rule_activity_beach)

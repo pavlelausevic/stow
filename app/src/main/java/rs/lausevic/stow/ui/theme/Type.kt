@@ -36,6 +36,9 @@ fun nunitoFamily(assets: AssetManager) = FontFamily(
     Font("fonts/nunito_bold.ttf", assets, FontWeight.Bold),
 )
 
+/** Cifre iste širine u svim Rubik stilovima: količine i datumi stoje u koloni. */
+private const val TABULAR_FIGURES = "tnum"
+
 private val TrimmedLineHeight = LineHeightStyle(
     alignment = LineHeightStyle.Alignment.Center,
     trim = LineHeightStyle.Trim.None,
@@ -48,6 +51,7 @@ private val TrimmedLineHeight = LineHeightStyle(
 fun stowTypography(display: FontFamily, body: FontFamily) = Typography(
     displaySmall = TextStyle(
         fontFamily = display,
+        fontFeatureSettings = TABULAR_FIGURES,
         fontWeight = FontWeight.Bold,
         fontSize = 32.sp,
         lineHeight = 36.sp,
@@ -56,6 +60,7 @@ fun stowTypography(display: FontFamily, body: FontFamily) = Typography(
     ),
     headlineMedium = TextStyle(
         fontFamily = display,
+        fontFeatureSettings = TABULAR_FIGURES,
         fontWeight = FontWeight.SemiBold,
         fontSize = 26.sp,
         lineHeight = 30.sp,
@@ -64,6 +69,7 @@ fun stowTypography(display: FontFamily, body: FontFamily) = Typography(
     ),
     headlineSmall = TextStyle(
         fontFamily = display,
+        fontFeatureSettings = TABULAR_FIGURES,
         fontWeight = FontWeight.SemiBold,
         fontSize = 21.sp,
         lineHeight = 25.sp,
@@ -72,6 +78,7 @@ fun stowTypography(display: FontFamily, body: FontFamily) = Typography(
     ),
     titleMedium = TextStyle(
         fontFamily = display,
+        fontFeatureSettings = TABULAR_FIGURES,
         fontWeight = FontWeight.SemiBold,
         fontSize = 17.sp,
         lineHeight = 22.sp,
@@ -103,12 +110,14 @@ fun stowTypography(display: FontFamily, body: FontFamily) = Typography(
     ),
     labelLarge = TextStyle(
         fontFamily = display,
+        fontFeatureSettings = TABULAR_FIGURES,
         fontWeight = FontWeight.SemiBold,
         fontSize = 15.sp,
         lineHeight = 20.sp,
     ),
     labelMedium = TextStyle(
         fontFamily = display,
+        fontFeatureSettings = TABULAR_FIGURES,
         fontWeight = FontWeight.Medium,
         fontSize = 12.sp,
         lineHeight = 16.sp,
@@ -116,6 +125,7 @@ fun stowTypography(display: FontFamily, body: FontFamily) = Typography(
     // Mikro-oznaka: verzal sa razmakom. RUČNI, PREDATI, nazivi sekcija.
     labelSmall = TextStyle(
         fontFamily = display,
+        fontFeatureSettings = TABULAR_FIGURES,
         fontWeight = FontWeight.Medium,
         fontSize = 10.sp,
         lineHeight = 14.sp,

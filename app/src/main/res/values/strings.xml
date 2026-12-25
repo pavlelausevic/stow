@@ -71,7 +71,6 @@
     <string name="state_to_buy">To buy</string>
     <string name="state_packed">Packed</string>
     <string name="state_returned">Returned</string>
-    <string name="a11y_item_state">%1$s, %2$s</string>
 
     <!-- Bags -->
     <string name="bag_checked">Checked</string>
@@ -116,6 +115,7 @@
 
     <!-- Rule explanations -->
     <string name="rule_accommodation_apartment">In an apartment you cook, so the kitchen and cleaning sections come along.</string>
+    <string name="rule_accommodation_camping">At a campsite you cook, so the kitchen section comes along.</string>
     <string name="rule_accommodation_hotel">A hotel supplies towels, a hairdryer and shower gel, so those stay home.</string>
     <string name="rule_nights_gte5">From five nights on, clothing gets rotated, so a maintenance section is added. For shorter trips it is not.</string>
     <string name="rule_nights_gte14">Past two weeks you wash rather than pack, so underwear and socks switch to a fixed ten with a mid-trip laundry plan.</string>

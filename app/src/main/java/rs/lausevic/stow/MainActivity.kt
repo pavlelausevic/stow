@@ -18,6 +18,7 @@ import rs.lausevic.stow.data.LanguageChoice
 import rs.lausevic.stow.data.Settings
 import rs.lausevic.stow.ui.StowNavHost
 import rs.lausevic.stow.ui.theme.StowTheme
+import rs.lausevic.stow.widget.TripWidgetReceiver
 
 class MainActivity : ComponentActivity() {
 
@@ -54,6 +55,16 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    /**
+     * Vidžet se osvežava kad aplikacija ode u pozadinu: tada je vidžet opet vidljiv, a
+     * sve izmene (štikliranje, novo putovanje, zatvaranje) su već upisane. Jedno mesto
+     * umesto poziva posle svake radnje; `updatePeriodMillis` je 0, pa se sam ne budi.
+     */
+    override fun onStop() {
+        super.onStop()
+        TripWidgetReceiver.refresh(this)
     }
 
     /**

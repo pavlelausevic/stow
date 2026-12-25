@@ -28,6 +28,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import rs.lausevic.stow.R
 import rs.lausevic.stow.data.db.TravellerEntity
@@ -39,6 +40,7 @@ import rs.lausevic.stow.data.model.ItemFilter
 import rs.lausevic.stow.data.model.ItemKind
 import rs.lausevic.stow.data.model.PackStatus
 import rs.lausevic.stow.data.model.RuleType
+import rs.lausevic.stow.ui.components.stateLabel
 import rs.lausevic.stow.ui.components.ItemGroup
 import rs.lausevic.stow.ui.components.ItemTitle
 import rs.lausevic.stow.ui.components.MicroLabel
@@ -263,10 +265,14 @@ private fun TripItemRow(
     val done = if (returning) item.isReturned else item.packStatus == PackStatus.PACKED
     val reorderLabel = stringResource(R.string.trip_reorder)
     val assignLabel = stringResource(R.string.trip_assign)
+    val state = stateLabel(item.packStatus, returning, item.isReturned)
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            // Kutija stanja nema svoj opis (TalkBack bi ga izgovorio dvaput), pa stanje
+            // nosi red: "Pasoš, spakovano".
+            .semantics { stateDescription = state }
             // U režimu preuređivanja red ne reaguje na dodir: prevlači se hvataljka, a
             // štikliranje usput bi bilo tačno ono pomeranje pod prstom koje ne želimo.
             .then(

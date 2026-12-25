@@ -3,6 +3,9 @@ package rs.lausevic.stow.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -59,7 +62,12 @@ fun StowNavHost(
 
     // Prečice sa pokretača ne otvaraju svoj ekran preko liste putovanja nego umesto nje —
     // povratak vodi na Putovanja, ne nazad u prečicu.
+    // Obrađuje se jednom: posle rotacije bi `LaunchedEffect` krenuo ponovo i otvorio
+    // čarobnjak još jednom preko onog koji je već otvoren.
+    var deepLinkHandled by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(startDeepLink) {
+        if (deepLinkHandled) return@LaunchedEffect
+        deepLinkHandled = true
         when (startDeepLink) {
             "stow://new-trip" -> navController.navigate(Routes.WIZARD)
             "stow://shopping" -> navController.navigate(Routes.SHOPPING)

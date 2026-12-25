@@ -67,7 +67,6 @@
     <string name="state_to_buy">Nabaviti</string>
     <string name="state_packed">Spakovano</string>
     <string name="state_returned">Vraćeno</string>
-    <string name="a11y_item_state">%1$s, %2$s</string>
 
     <!-- Torbe -->
     <string name="bag_checked">Predati</string>
@@ -112,6 +111,7 @@
 
     <!-- Objašnjenja pravila -->
     <string name="rule_accommodation_apartment">U apartmanu se kuva, pa sa sobom idu kuhinja i održavanje.</string>
+    <string name="rule_accommodation_camping">Na kampu se kuva, pa sa sobom ide kuhinja.</string>
     <string name="rule_accommodation_hotel">Hotel daje peškire, fen i gel za tuširanje, pa oni ostaju kod kuće.</string>
     <string name="rule_nights_gte5">Od pet noći naviše odeća se rotira, pa se dodaje sekcija za održavanje. Za kraće se ne dodaje.</string>
     <string name="rule_nights_gte14">Preko dve nedelje se pere, a ne pakuje: donji veš i čarape prelaze na fiksnih deset uz plan pranja na pola puta.</string>
