@@ -221,4 +221,11 @@ class PackingListPdfTest {
         val rect = Regex("""/Rect \[([\d.]+) ([\d.]+) ([\d.]+) ([\d.]+)\]""").find(pdf)!!
         return rect.groupValues[3].toDouble() - rect.groupValues[1].toDouble()
     }
+
+    @Test
+    fun `metadata keeps serbian letters instead of dropping them`() {
+        assertEquals("(Split)", PdfWriter.textString("Split"))
+        // Š = U+0160, a = U+0061: UTF-16BE sa BOM-om, ne " abac".
+        assertEquals("<FEFF0160006100620061>", PdfWriter.textString("Šaba"))
+    }
 }

@@ -219,7 +219,7 @@
     <string name="settings_sort_checked">Sort packed to the bottom</string>
     <string name="settings_sort_checked_note">Only on the “Tidy up” action, never while you tap</string>
     <string name="settings_export">Export all data</string>
-    <string name="settings_export_note">JSON · the only backup that exists</string>
+    <string name="settings_export_note">JSON · the only backup that exists, without photos</string>
     <string name="settings_import">Import</string>
     <string name="settings_import_note">Adds, never deletes</string>
     <string name="settings_source">Source on GitHub</string>

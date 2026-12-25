@@ -18,7 +18,7 @@ import rs.lausevic.stow.pdf.TrueTypeFont
 import java.io.File
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import java.util.Locale
+import rs.lausevic.stow.domain.TextMatching
 
 /**
  * Prevodi putovanje u ulaz za `:pdf` modul.
@@ -124,7 +124,8 @@ class PdfExporter(private val context: Context) {
     }
 
     fun fileName(trip: TripEntity, options: Options): String {
-        val slug = trip.name.lowercase(Locale.ROOT)
+        // Ista normalizacija kao pretraga: "Šabac" daje "sabac", ne "abac".
+        val slug = TextMatching.normalize(trip.name)
             .replace(Regex("[^a-z0-9]+"), "-")
             .trim('-')
             .ifEmpty { "stow" }

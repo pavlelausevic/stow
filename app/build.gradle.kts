@@ -68,6 +68,13 @@ android {
         buildConfig = true
     }
 
+    // Izvezene šeme su ulaz za MigrationTestHelper u unit testovima. Robolectric čita
+    // assets testirane varijante, ne `test` izvora, pa idu u debug (release ih nema).
+    sourceSets {
+        getByName("debug") {
+            assets.srcDir("$projectDir/schemas")
+        }
+    }
     testOptions {
         unitTests.isIncludeAndroidResources = true
     }

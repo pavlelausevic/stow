@@ -215,7 +215,7 @@
     <string name="settings_sort_checked">Štiklirano na dno</string>
     <string name="settings_sort_checked_note">Samo na radnju „Sredi“, nikad u hodu</string>
     <string name="settings_export">Izvoz svih podataka</string>
-    <string name="settings_export_note">JSON · jedina kopija koja postoji</string>
+    <string name="settings_export_note">JSON · jedina kopija koja postoji, bez fotografija</string>
     <string name="settings_import">Uvoz</string>
     <string name="settings_import_note">Dodaje, nikad ne briše</string>
     <string name="settings_source">Izvorni kod na GitHub-u</string>

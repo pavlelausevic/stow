@@ -95,15 +95,10 @@ abstract class StowDatabase : RoomDatabase() {
             Room.databaseBuilder(context.applicationContext, StowDatabase::class.java, NAME)
                 // Strani ključevi nisu ukras: TripItem.catalogItemId je SET_NULL, pa
                 // arhivirana stavka kataloga ne sme da odnese red putovanja sa sobom.
+                // Room sam uključuje `PRAGMA foreign_keys` čim neki entitet ima strani
+                // ključ, pa zaseban callback za to ne treba.
                 .setJournalMode(JournalMode.WRITE_AHEAD_LOGGING)
-                .addCallback(ForeignKeysOn)
                 .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build()
-
-        private val ForeignKeysOn = object : Callback() {
-            override fun onOpen(db: androidx.sqlite.db.SupportSQLiteDatabase) {
-                db.execSQL("PRAGMA foreign_keys = ON")
-            }
-        }
     }
 }
