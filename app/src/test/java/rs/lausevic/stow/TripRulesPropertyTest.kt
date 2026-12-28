@@ -9,6 +9,7 @@ import rs.lausevic.stow.data.db.TripItemEntity
 import rs.lausevic.stow.data.model.RuleType
 import rs.lausevic.stow.domain.MonthGrid
 import rs.lausevic.stow.domain.TripEdit
+import rs.lausevic.stow.domain.TripFields
 import rs.lausevic.stow.domain.TripLayout
 import rs.lausevic.stow.ui.screens.trashDaysLeft
 import java.time.LocalDate
@@ -177,5 +178,30 @@ class TripRulesPropertyTest {
             previous = left
         }
         assertEquals(1, trashDaysLeft(deletedAt, deletedAt + (TRASH_DAYS - 1) * day + 1))
+    }
+
+    @Test
+    fun `K4 a nights value outside one to 365 can never be saved`() {
+        val random = Lcg(365L)
+        val names = listOf("", " ", "Split", "  Tara ")
+        repeat(5_000) { case ->
+            val text = when (random.next(5)) {
+                0 -> ""
+                1 -> " ".repeat(random.next(3))
+                2 -> (random.next(800) - 200).toString()
+                3 -> " ${1 + random.next(365)} "
+                else -> listOf("7a", "1.5", "--", "007", "366", "0")[random.next(6)]
+            }
+            val name = names[random.next(names.size)]
+            val destination = names[random.next(names.size)]
+            val why = "slučaj $case: '$text' / '$name' / '$destination'"
+            val n = TripFields.nights(text)
+            if (n != null) assertTrue(why, n in 1..TripFields.MAX_NIGHTS)
+            if (TripFields.canSave(name, destination, text)) {
+                assertTrue("$why: neispravne noći prošle", text.isBlank() || n != null)
+                assertTrue("$why: putovanje bez imena", TripFields.name(name, destination).isNotEmpty())
+            }
+            if (text.isNotBlank() && n == null) assertTrue(why, !TripFields.canSave(name, destination, text))
+        }
     }
 }

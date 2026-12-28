@@ -304,9 +304,16 @@ fun DefaultGroupScreen(
             onSave = { chosen ->
                 picking = false
                 // Redosled: postojeće ostaju gde su, nove idu na kraj, azbučnim redom.
+                // Arhivirana stavka se ne bira i ne prikazuje, ali ostaje u grupi: vraća se
+                // sa vraćanjem iz arhive.
+                val archivedMembers = entries
+                    .filter { DefaultGroup.of(it.groupKey, it.activityId) == group }
+                    .map { it.catalogItemId }
+                    .filter { byId[it]?.isArchived == true }
                 val ordered = members.map { it.id }.filter { it in chosen } +
                     catalog.filter { it.id in chosen && it.id !in members.map { m -> m.id } }
-                        .sortedBy { it.name.lowercase() }.map { it.id }
+                        .sortedBy { it.name.lowercase() }.map { it.id } +
+                    archivedMembers
                 scope.launch {
                     container.defaults.setGroupItems(group, ordered)
                     message = savedText

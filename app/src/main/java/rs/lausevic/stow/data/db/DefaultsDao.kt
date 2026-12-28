@@ -75,4 +75,7 @@ interface DefaultsDao {
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertTombstone(tombstone: TombstoneEntity)
+
+    @Query("DELETE FROM tombstone WHERE uuid = :uuid")
+    suspend fun deleteTombstone(uuid: String)
 }

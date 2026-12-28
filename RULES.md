@@ -51,6 +51,7 @@ Tests: `TripRulesPropertyTest` (`K1`–`K3`).
 | K1 | A month is shown | Every day once, under its weekday, weeks start on Monday |
 | K2 | A start day is tapped with N nights | N + 1 days are marked: departure, the days between, return |
 | K3 | Nights field empty | No dates; the trip is saved without dates |
+| K4 | Nights typed outside 1–365 | Cannot be saved or go to the next step; dates are never dropped silently |
 
 ## Archive and trash
 
@@ -64,3 +65,4 @@ Tests: `TripRulesPropertyTest` (`T1`), `SeedAndTransferTest`, `DatabaseTest`.
 | T4 | Moved to the trash | "Undo" for 5 seconds restores it |
 | T5 | Deleted forever | Only from the trash, after confirmation; leaves a record that goes into the backup |
 | T6 | Import | Never deletes. A trip deleted forever on the other phone goes to the trash here; a trip already deleted forever here is not brought back |
+| T7 | A trip that came into the trash by import is restored | It is the user's again: the next backup carries it and it is not skipped |

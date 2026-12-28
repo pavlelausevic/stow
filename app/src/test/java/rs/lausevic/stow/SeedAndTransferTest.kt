@@ -495,6 +495,15 @@ class SeedAndTransferTest {
         // Uvoz stare kopije u kojoj je obrisano putovanje jos zivo ne sme da ga vrati.
         transfer.import(early)
         assertTrue(db.tripDao().all().none { it.uuid == goneUuid })
+
+        // T7: vraćeno iz kante posle uvoza gubi trag, pa ga sledeći uvoz ne preskače.
+        val goneThere = fresh.tripDao().byUuid(goneUuid)!!
+        TripRepository(fresh.tripDao(), fresh.catalogDao(), fresh.defaultsDao(), fresh).restoreFromTrash(goneThere.id)
+        assertNull(fresh.defaultsDao().tombstone(goneUuid))
+        val third = freshDb()
+        transferFor(third).import(transferFor(fresh).export())
+        assertNotNull("vraćeno putovanje putuje dalje", third.tripDao().byUuid(goneUuid))
+        third.close()
         fresh.close()
     }
 

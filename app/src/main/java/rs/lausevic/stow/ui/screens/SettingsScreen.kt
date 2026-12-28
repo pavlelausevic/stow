@@ -120,7 +120,9 @@ fun SettingsScreen(
                     context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
                         ?: error("empty")
                 }
-                container.transfer.import(text)
+                // Kopija sa telefona na drugom jeziku donosi i nazive na tom jeziku; ono što
+                // korisnik nije menjao odmah se vraća na jezik aplikacije.
+                container.transfer.import(text).also { container.seed.relocalise() }
             }.onSuccess { result ->
                 message = importedFormat.format(result.added, result.updated)
             }.onFailure { error ->

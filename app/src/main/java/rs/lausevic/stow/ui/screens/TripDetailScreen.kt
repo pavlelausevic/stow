@@ -84,7 +84,8 @@ fun TripDetailScreen(
     var options by rememberSaveable { mutableStateOf(false) }
     var editing by rememberSaveable { mutableStateOf(false) }
     var copying by rememberSaveable { mutableStateOf(false) }
-    var pendingEdit by remember { mutableStateOf<Pair<TripForm, Int>?>(null) }
+    // Preživi okretanje ekrana: list izmene je već zatvoren, pitanje o preračunu čeka.
+    var pendingEdit by rememberSaveable { mutableStateOf<Pair<TripForm, Int>?>(null) }
     val activities by remember { container.defaults.observeActivities() }.collectAsState(initial = emptyList())
     var searching by rememberSaveable { mutableStateOf(false) }
     var adding by rememberSaveable { mutableStateOf(false) }

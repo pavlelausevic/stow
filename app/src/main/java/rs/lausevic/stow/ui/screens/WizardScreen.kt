@@ -41,6 +41,7 @@ import rs.lausevic.stow.data.model.ItemKind
 import rs.lausevic.stow.data.model.PackStatus
 import rs.lausevic.stow.data.repo.TripComposer
 import rs.lausevic.stow.domain.MonthGrid
+import rs.lausevic.stow.domain.TripFields
 import rs.lausevic.stow.ui.components.ButtonStyle
 import rs.lausevic.stow.ui.components.MicroLabel
 import rs.lausevic.stow.ui.components.ProgressStrip
@@ -52,7 +53,6 @@ import rs.lausevic.stow.ui.components.StowTextField
 import rs.lausevic.stow.ui.components.StowTopBar
 import rs.lausevic.stow.ui.components.TripDatesPicker
 import rs.lausevic.stow.ui.components.UnsavedChangesDialog
-import rs.lausevic.stow.ui.components.nightsOf
 import rs.lausevic.stow.ui.theme.StowShapes
 import rs.lausevic.stow.ui.theme.StowTheme
 import java.time.LocalDate
@@ -92,10 +92,10 @@ fun WizardScreen(
     val entries by remember { container.defaults.observeEntries() }.collectAsState(initial = emptyList())
     val catalog by remember { container.catalog.observeAll() }.collectAsState(initial = emptyList())
 
-    val nights = nightsOf(nightsText)
+    val nights = TripFields.nights(nightsText)
     val start = LocalDate.ofEpochDay(startDay)
-    val canSave = name.isNotBlank() || destination.isNotBlank()
-    val dirty = canSave || accommodation != DEFAULT_ACCOMMODATION || nightsText != DEFAULT_NIGHTS ||
+    val canSave = TripFields.canSave(name, destination, nightsText)
+    val dirty = TripFields.hasName(name, destination) || accommodation != DEFAULT_ACCOMMODATION || nightsText != DEFAULT_NIGHTS ||
         startDay != today.toEpochDay() || activityIds.isNotEmpty() || empty
 
     fun create() {
@@ -105,8 +105,8 @@ fun WizardScreen(
         scope.launch {
             val id = container.composer.compose(
                 TripComposer.Request(
-                    name = name.ifBlank { destination },
-                    destination = destination.ifBlank { null },
+                    name = TripFields.name(name, destination),
+                    destination = TripFields.destination(destination),
                     startDate = dates?.first,
                     endDate = dates?.second,
                     accommodation = accommodation,
@@ -235,7 +235,11 @@ fun WizardScreen(
                     },
                     onClick = { if (step < STEPS - 1) step++ else create() },
                     style = ButtonStyle.ACCENT,
-                    enabled = if (step == 0) canSave else !working,
+                    enabled = when (step) {
+                        0 -> TripFields.hasName(name, destination)
+                        1 -> TripFields.nightsValid(nightsText)
+                        else -> canSave && !working
+                    },
                     modifier = Modifier.weight(1f),
                 )
             }

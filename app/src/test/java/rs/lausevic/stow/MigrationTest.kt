@@ -68,6 +68,13 @@ class MigrationTest {
                 """.trimIndent(),
             )
             execSQL(
+                """
+                INSERT INTO catalog_item (id, uuid, name, normalizedName, kind, defaultBag, ruleType, rulePer,
+                    rulePlus, ruleCap, timesUsed, timesLeftBehind, seedKey, isArchived, userEdited, updatedAt)
+                VALUES (2, 'c2', 'Čarape', 'carape', 'ITEM', 'CHECKED', 'PER_NIGHTS', 1, 1, 10, 0, 0, 'socks', 0, 0, 1)
+                """.trimIndent(),
+            )
+            execSQL(
                 "INSERT INTO template (id, uuid, name, seedKey, isBuiltIn, sortOrder, updatedAt) " +
                     "VALUES (1, 'tp1', 'Hotel', 'hotel', 1, 0, 1)",
             )
@@ -89,6 +96,14 @@ class MigrationTest {
                 VALUES (1, 'i1', 1, 1, 'Pasoš', 'ITEM', 'FIXED', 'PERSONAL', 'PACKED', 0, 0, 1)
                 """.trimIndent(),
             )
+            // Stari čarobnjak, 20 noći: čarape zamrznute kao fiksno 10.
+            execSQL(
+                """
+                INSERT INTO trip_item (id, uuid, tripSectionId, catalogItemId, title, kind, quantityCount, ruleType,
+                    rulePer, bag, packStatus, isReturned, sortOrder, updatedAt)
+                VALUES (2, 'i2', 1, 2, 'Čarape', 'ITEM', 10, 'FIXED', 10, 'CHECKED', 'TO_PACK', 0, 1, 1)
+                """.trimIndent(),
+            )
             close()
         }
 
@@ -104,6 +119,17 @@ class MigrationTest {
             c.moveToFirst()
             assertEquals("stavka i njeno stanje prežive", "Pasoš", c.getString(0))
             assertEquals("PACKED", c.getString(1))
+        }
+        db.query("SELECT quantityCount, ruleType, rulePer, rulePlus FROM trip_item WHERE id = 2").use { c ->
+            c.moveToFirst()
+            assertEquals("broj ostaje", 10, c.getInt(0))
+            assertEquals("pravilo po noći se vraća", "PER_NIGHTS", c.getString(1))
+            assertEquals(1, c.getInt(2))
+            assertEquals(1, c.getInt(3))
+        }
+        db.query("SELECT ruleType FROM trip_item WHERE id = 1").use { c ->
+            c.moveToFirst()
+            assertEquals("ostale stavke se ne diraju", "FIXED", c.getString(0))
         }
         db.query("PRAGMA foreign_key_check").use { c ->
             assertEquals("nijedna strana veza ne pokazuje u prazno", 0, c.count)

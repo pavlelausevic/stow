@@ -146,6 +146,15 @@ private val MIGRATION_3_4_SQL = listOf(
     "ALTER TABLE `trip_new` RENAME TO `trip`",
     "CREATE UNIQUE INDEX IF NOT EXISTS `index_trip_uuid` ON `trip` (`uuid`)",
     "CREATE INDEX IF NOT EXISTS `index_trip_isArchived` ON `trip` (`isArchived`)",
+    // Stari čarobnjak je za 14+ noći zamrzavao čarape i veš kao "fiksno 10". Sada je 10
+    // pravilo dužine nad pravilom po noći, pa im se vraća pravilo iz kataloga (broj ostaje
+    // 10) i izmena datuma ih opet preračunava.
+    "UPDATE `trip_item` SET ruleType = (SELECT c.ruleType FROM catalog_item c WHERE c.id = trip_item.catalogItemId), " +
+        "rulePer = (SELECT c.rulePer FROM catalog_item c WHERE c.id = trip_item.catalogItemId), " +
+        "rulePlus = (SELECT c.rulePlus FROM catalog_item c WHERE c.id = trip_item.catalogItemId), " +
+        "ruleCap = (SELECT c.ruleCap FROM catalog_item c WHERE c.id = trip_item.catalogItemId) " +
+        "WHERE ruleType = 'FIXED' AND rulePer = 10 AND catalogItemId IN " +
+        "(SELECT id FROM catalog_item WHERE seedKey IN ('underwear', 'socks') AND ruleType = 'PER_NIGHTS')",
     "DROP TABLE IF EXISTS `template_entry`",
     "DROP TABLE IF EXISTS `template_section`",
     "DROP TABLE IF EXISTS `template`",

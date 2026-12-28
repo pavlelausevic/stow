@@ -25,12 +25,17 @@ import rs.lausevic.stow.ui.components.StowButton
 import rs.lausevic.stow.ui.components.StowSheet
 import rs.lausevic.stow.ui.components.StowTextField
 import rs.lausevic.stow.ui.components.TripDatesPicker
-import rs.lausevic.stow.ui.components.nightsOf
+import rs.lausevic.stow.domain.TripFields
 import rs.lausevic.stow.ui.theme.StowTheme
 import java.time.LocalDate
 
 /** Šta forma vraća: naziv, odredište i datumi (epoch dani, ili bez datuma). */
-data class TripForm(val name: String, val destination: String?, val startDate: Long?, val endDate: Long?)
+data class TripForm(
+    val name: String,
+    val destination: String?,
+    val startDate: Long?,
+    val endDate: Long?,
+) : java.io.Serializable
 
 /**
  * Naziv, odredište i datumi putovanja. Ista forma za izmenu i za kopiju; datumi kroz
@@ -55,17 +60,17 @@ internal fun TripFormSheet(
     var nightsText by rememberSaveable { mutableStateOf(initialNights) }
     var startDay by rememberSaveable { mutableStateOf(initialStart) }
 
-    val canSave = name.isNotBlank() || destination.isNotBlank()
-    val dirty = copy || name != trip.name || destination != trip.destination.orEmpty() ||
+    val canSave = TripFields.canSave(name, destination, nightsText)
+    val dirty = name != trip.name || destination != trip.destination.orEmpty() ||
         nightsText != initialNights || startDay != initialStart
 
     fun save() {
         if (!canSave) return
-        val dates = MonthGrid.dates(LocalDate.ofEpochDay(startDay), nightsOf(nightsText))
+        val dates = MonthGrid.dates(LocalDate.ofEpochDay(startDay), TripFields.nights(nightsText))
         onSave(
             TripForm(
-                name = name.ifBlank { destination },
-                destination = destination.ifBlank { null },
+                name = TripFields.name(name, destination),
+                destination = TripFields.destination(destination),
                 startDate = dates?.first,
                 endDate = dates?.second,
             ),

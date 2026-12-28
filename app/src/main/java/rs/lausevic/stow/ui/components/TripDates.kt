@@ -37,6 +37,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import rs.lausevic.stow.R
 import rs.lausevic.stow.domain.MonthGrid
+import rs.lausevic.stow.domain.TripFields
 import rs.lausevic.stow.ui.theme.StowShapes
 import rs.lausevic.stow.ui.theme.StowTheme
 import java.time.DayOfWeek
@@ -73,9 +74,6 @@ fun StowTextField(
     }
 }
 
-/** Broj noći iz teksta polja; van 1–365 nema broja (i nema datuma). */
-fun nightsOf(text: String): Int? = text.toIntOrNull()?.takeIf { it in 1..365 }
-
 /**
  * Broj noći, pa ispod kalendar tekućeg meseca (strelice levo i desno). Dodir na dan je
  * polazak; obojen je ceo boravak, od polaska do povratka. Prazno polje = bez datuma.
@@ -89,7 +87,7 @@ fun TripDatesPicker(
     today: LocalDate = LocalDate.now(),
 ) {
     val c = StowTheme.state
-    val nights = nightsOf(nightsText)
+    val nights = TripFields.nights(nightsText)
     val dayLong = dayFormatter()
     val locale = appLocale()
     val monthTitle = DateTimeFormatter.ofPattern("LLLL yyyy", locale)

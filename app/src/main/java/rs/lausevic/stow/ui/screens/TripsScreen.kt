@@ -102,10 +102,16 @@ fun TripsScreen(
     var trashSheet by remember { mutableStateOf<TripEntity?>(null) }
     var undoTrip by remember { mutableStateOf<Long?>(null) }
 
+    // Poruka o kanti se preuzme i odmah obriše; tajmer visi o traci, ne o poruci, inače
+    // ga brisanje poruke prekine i traka ostane zauvek.
     LaunchedEffect(trashedTripId) {
         if (trashedTripId != null) {
             undoTrip = trashedTripId
             onTrashedShown()
+        }
+    }
+    LaunchedEffect(undoTrip) {
+        if (undoTrip != null) {
             delay(5000)
             undoTrip = null
         }

@@ -256,8 +256,16 @@ class TripRepository(
     suspend fun moveToTrash(tripId: Long, now: Long = System.currentTimeMillis()) =
         tripDao.setDeleted(tripId, now, now)
 
+    /**
+     * Iz kante nazad. Ako je u kantu stiglo uvozom (trajno obrisano na drugom telefonu),
+     * briše se i taj trag: korisnik ga je ovde vratio, pa ga sledeći uvoz ne sme preskočiti.
+     */
     suspend fun restoreFromTrash(tripId: Long, now: Long = System.currentTimeMillis()) =
-        tripDao.setDeleted(tripId, null, now)
+        database.withTransaction {
+            val trip = tripDao.byId(tripId) ?: return@withTransaction
+            defaultsDao.deleteTombstone(trip.uuid)
+            tripDao.setDeleted(tripId, null, now)
+        }
 
     /**
      * Trajno brisanje, samo iz kante. Ostaje trag (UUID), pa uvoz starije kopije ne vraća
