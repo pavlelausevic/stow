@@ -49,6 +49,13 @@ class CatalogRepository(
     }
 
     /**
+     * Ista stavka po nazivu (bez dijakritike, razmaka i velikih slova), samo aktivna.
+     * Ručni unos na putovanju se vezuje za nju umesto da pravi duplikat u katalogu.
+     */
+    suspend fun exactMatch(name: String): CatalogItemEntity? =
+        catalogDao.allByNormalizedName(TextMatching.normalize(name)).firstOrNull { !it.isArchived }
+
+    /**
      * Katalog po delu naziva, bez dijakritike — za **biranje**, ne za otkrivanje duplikata.
      *
      * [similarTo] odgovara na pitanje „jesi li ovo već uneo?" i zato traži skoro identičan

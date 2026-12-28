@@ -3,9 +3,8 @@ package rs.lausevic.stow.data.repo
 
 import kotlinx.serialization.Serializable
 import rs.lausevic.stow.data.db.CatalogItemEntity
-import rs.lausevic.stow.data.db.TemplateEntity
-import rs.lausevic.stow.data.db.TemplateEntryEntity
-import rs.lausevic.stow.data.db.TemplateSectionEntity
+import rs.lausevic.stow.data.db.ActivityEntity
+import rs.lausevic.stow.data.db.TombstoneEntity
 import rs.lausevic.stow.data.db.TravellerEntity
 import rs.lausevic.stow.data.db.TripEntity
 import rs.lausevic.stow.data.db.TripItemEntity
@@ -60,41 +59,28 @@ data class TravellerDto(
 )
 
 @Serializable
-data class TemplateDto(
+data class ActivityDto(
     val uuid: String,
     val name: String,
-    val description: String? = null,
     val seedKey: String? = null,
-    val isBuiltIn: Boolean = false,
+    val userEdited: Boolean = false,
     val sortOrder: Int = 0,
     val updatedAt: Long,
 )
 
+/** Stavka grupe podrazumevanog sadržaja; aktivnost i katalog preko UUID-a. */
 @Serializable
-data class TemplateSectionDto(
+data class DefaultEntryDto(
     val uuid: String,
-    val templateUuid: String,
-    val title: String,
-    val seedKey: String? = null,
-    val phase: String,
-    val sortOrder: Int = 0,
-    val updatedAt: Long,
-)
-
-@Serializable
-data class TemplateEntryDto(
-    val uuid: String,
-    val sectionUuid: String,
+    val groupKey: String,
+    val activityUuid: String? = null,
     val catalogUuid: String,
-    val bagOverride: String? = null,
-    val ruleTypeOverride: String? = null,
-    val rulePerOverride: Int? = null,
-    val rulePlusOverride: Int? = null,
-    val ruleCapOverride: Int? = null,
-    val note: String? = null,
     val sortOrder: Int = 0,
     val updatedAt: Long,
 )
+
+@Serializable
+data class TombstoneDto(val uuid: String, val deletedAt: Long)
 
 @Serializable
 data class TripDto(
@@ -108,6 +94,7 @@ data class TripDto(
     val createdAt: Long,
     val completedAt: Long? = null,
     val isArchived: Boolean = false,
+    val deletedAt: Long? = null,
     val updatedAt: Long,
 )
 
@@ -173,8 +160,9 @@ fun CatalogItemEntity.toDto() = CatalogDto(
 
 fun TravellerEntity.toDto() = TravellerDto(uuid, name, sortOrder, updatedAt, seedKey)
 
-fun TemplateEntity.toDto() =
-    TemplateDto(uuid, name, description, seedKey, isBuiltIn, sortOrder, updatedAt)
+fun ActivityEntity.toDto() = ActivityDto(uuid, name, seedKey, userEdited, sortOrder, updatedAt)
+
+fun TombstoneEntity.toDto() = TombstoneDto(uuid, deletedAt)
 
 fun TripEntity.toDto() = TripDto(
     uuid = uuid,
@@ -187,6 +175,7 @@ fun TripEntity.toDto() = TripDto(
     createdAt = createdAt,
     completedAt = completedAt,
     isArchived = isArchived,
+    deletedAt = deletedAt,
     updatedAt = updatedAt,
 )
 
@@ -223,36 +212,11 @@ fun TravellerDto.toEntity() = TravellerEntity(
     uuid = uuid, name = name, seedKey = seedKey, sortOrder = sortOrder, updatedAt = updatedAt,
 )
 
-fun TemplateDto.toEntity() = TemplateEntity(
+fun ActivityDto.toEntity() = ActivityEntity(
     uuid = uuid,
     name = name,
-    description = description,
     seedKey = seedKey,
-    isBuiltIn = isBuiltIn,
-    sortOrder = sortOrder,
-    updatedAt = updatedAt,
-)
-
-fun TemplateSectionDto.toEntity(templateId: Long) = TemplateSectionEntity(
-    uuid = uuid,
-    templateId = templateId,
-    title = title,
-    seedKey = seedKey,
-    phase = enumOr(phase, SectionPhase.PACKING),
-    sortOrder = sortOrder,
-    updatedAt = updatedAt,
-)
-
-fun TemplateEntryDto.toEntity(sectionId: Long, catalogId: Long) = TemplateEntryEntity(
-    uuid = uuid,
-    sectionId = sectionId,
-    catalogItemId = catalogId,
-    bagOverride = bagOverride?.let { enumOrNull<Bag>(it) },
-    ruleTypeOverride = ruleTypeOverride?.let { enumOrNull<RuleType>(it) },
-    rulePerOverride = rulePerOverride,
-    rulePlusOverride = rulePlusOverride,
-    ruleCapOverride = ruleCapOverride,
-    note = note,
+    userEdited = userEdited,
     sortOrder = sortOrder,
     updatedAt = updatedAt,
 )
@@ -268,6 +232,7 @@ fun TripDto.toEntity() = TripEntity(
     createdAt = createdAt,
     completedAt = completedAt,
     isArchived = isArchived,
+    deletedAt = deletedAt,
     updatedAt = updatedAt,
 )
 
@@ -308,5 +273,3 @@ fun TripItemDto.toEntity(sectionId: Long, catalogId: Long?, assigneeId: Long?) =
 private inline fun <reified T : Enum<T>> enumOr(value: String, fallback: T): T =
     runCatching { enumValueOf<T>(value) }.getOrDefault(fallback)
 
-private inline fun <reified T : Enum<T>> enumOrNull(value: String): T? =
-    runCatching { enumValueOf<T>(value) }.getOrNull()

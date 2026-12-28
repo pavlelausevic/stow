@@ -3,8 +3,8 @@
 ## Three layers, and why the split is the point
 
 ```
-CATALOGUE ──referenced by──> TEMPLATES ──deep-copied into──> TRIPS
-(what you own)               (blueprints)                    (snapshots)
+CATALOGUE ──referenced by──> DEFAULT CONTENTS ──deep-copied into──> TRIPS
+(what you own)               (what goes when)                       (snapshots)
 ```
 
 **Catalogue** — `CatalogItemEntity`. The single source of truth for a thing you own: its
@@ -12,13 +12,14 @@ name, default bag, default quantity rule, suggested section, photo, and the coun
 `timesUsed` / `timesLeftBehind`. Items are archived, never hard-deleted, because trips
 reference them.
 
-**Templates** — `TemplateEntity` / `TemplateSectionEntity` / `TemplateEntryEntity`. A
-template holds sections, and each entry *points at* a catalogue row. The link is live:
-rename something in the catalogue and every template shows the new name immediately. An
-entry may override the bag or the quantity rule, and nothing else.
+**Default contents** — `ActivityEntity` / `DefaultEntryEntity`. A group is a situation —
+always, an accommodation, 5+ or 14+ nights, an activity — and each entry *points at* a
+catalogue row. The link is live: rename something in the catalogue and every group shows
+the new name immediately. The user edits the groups in Settings, picks from the whole
+catalogue (including items they added), and can add and rename activities.
 
 **Trips** — `TripEntity` / `TripSectionEntity` / `TripItemEntity`. A trip is a **snapshot**.
-At creation the template is deep-copied and denormalised: `TripItem.title` is a copy of the
+At creation the chosen groups are deep-copied and denormalised: `TripItem.title` is a copy of the
 catalogue name, not a foreign key to it. `catalogItemId` survives only for provenance and
 statistics, and is nullable with `ON DELETE SET NULL`, so archiving a catalogue item can
 never take a trip row down with it.
@@ -26,7 +27,7 @@ never take a trip row down with it.
 A snapshot is a snapshot of *content*, not of language. `TripSection.seedKey` and
 `TripItem.seedKey` carry the seed key across the deep copy, and switching the app language
 rewrites exactly those rows — a hundred and forty seeded items are the same object under
-two names and were never the user's words. A row he typed has no key and is never
+two names and were never the user's words. A row they typed has no key and is never
 rewritten; there is no translator here, only two lists.
 
 Editing a catalogue item does **not** clear its seed key: the key is the item's identity for
@@ -97,15 +98,34 @@ machine identifier such as `nights.gte5.rotation` rather than a human sentence.
 
 ## The wizard is rules, not a model
 
-`WizardRules.rulesFor(answers)` maps accommodation, nights and activities onto an ordered
-list of rules, each naming the sections and items it contributes. The same function feeds
-both the preview shown *before* generation and the generation itself — a preview that was
-a second implementation would eventually describe rules that do not run.
+`DefaultContent.groupsFor(answers)` maps accommodation, nights and activities onto an
+ordered list of groups, and `DefaultContent.select` turns them into items: each catalogue
+item once, credited to the first group that names it. The same functions feed both the
+preview shown *before* generation and the generation itself — a preview that was a second
+implementation would eventually describe rules that do not run. The rules are tabled in
+[RULES.md](RULES.md), one test per row.
 
-Trip length is a rule (`nights >= 5`, `nights >= 14`), not a separate template. The
-original specification had four templates where the third and fourth were strict supersets
-of the second; folding the difference into rules halved the seed content and made the rule
-engine visibly do the work it exists for.
+The groups replaced two built-in templates and a hard-coded rule list. Seed version 3
+writes the groups so that the wizard's output did not change: a property test runs every
+accommodation, every length up to 30 nights and every subset of the original six
+activities against the old rules, copied into the test as an oracle. The seed fills a
+group only once, and only while it is empty, so an update never refills a group the user
+emptied.
+
+Each trip item records the group as a stable id (`activity.ski`, `nights.gte5.rotation`);
+"why is this here?" turns it into a sentence at display time. A custom activity has no
+seed key, so its id is its UUID and survives renaming.
+
+## Trips after creation
+
+A trip can be edited — name, destination, dates — without regenerating the list, which
+would throw away what was packed or added by hand. When the new dates change any per-night
+count, the app asks first and then changes only those counts (`TripEdit`).
+
+Archiving and the trash are columns on the trip (`isArchived`, `deletedAt`), and every
+query that feeds the active list, the shopping list and the widget excludes both. The
+trash empties itself after 30 days. Deleting forever leaves a tombstone, a row of just the
+UUID, which travels in the backup.
 
 ## Identity: `uuid` on every row
 
@@ -115,26 +135,30 @@ after an import on another device, so additive import needs a stable row identit
 retrofitting one later would mean a migration through every table.
 
 Import matches by UUID first, then by natural key: for catalogue items, travellers and
-templates the seed key, then the name; for a template section its seed key or title within
-its template; for a template entry its section and catalogue item. When a row matches by
+activities the seed key, then the name; for a default entry its group and catalogue item. When a row matches by
 natural key but the UUIDs differ, the local row **adopts the UUID from the backup** and the
 two are the same row from then on. Content follows the newer `updatedAt`, except usage and
 left-behind counters, which take the larger value. Seeded rows are written with
 `updatedAt = 0`, so a backup restored onto a freshly installed phone always wins over them.
-All of it runs in one transaction, and **import never deletes**.
+All of it runs in one transaction, and **import never deletes**: a tombstone from the
+other phone moves the local trip to the trash, and a trip with a local tombstone is not
+brought back.
 
 ## Migrations
 
-The schema is at version 3. Version 3 adds `catalog_item.userEdited` and
-`traveller.seedKey` (see above); `MigrationTest` runs 1 → 2 → 3 against the exported
-schemas. Version 1 shipped everything except the seed key on trip rows,
+The schema is at version 4. Version 4 replaces the template tables with activities and
+default entries, adds `trip.deletedAt` and the tombstone table, and drops
+`trip.sourceTemplateId` by rebuilding the trip table (Room turns foreign keys on only after
+migrating, so the rebuild does not cascade into trip sections). Version 3 added
+`catalog_item.userEdited` and `traveller.seedKey` (see above). `MigrationTest` runs
+1 → 4 and 3 → 4 with data against the exported schemas. Version 1 shipped everything except the seed key on trip rows,
 so the migration adds two nullable columns and backfills what it can: a trip item finds its
 key through `catalogItemId`, since the catalogue row already carries it. Trip sections could
-not be done in SQL — the migration tried matching their titles against the template, but the
-template had already been relocalised, so nothing matched. That backfill lives in
+not be done in SQL — the migration tried matching their titles against the template of the time, but it
+had already been relocalised, so nothing matched. That backfill lives in
 `SeedRepository.relocalise` instead, where the seed file is in hand and a title can be
-recognised in either language. Both schema files are committed and the schema test asserts
-the current one against the database the code creates.
+recognised in either language. Every schema file is committed and the schema test asserts
+the newest one against the database the code creates.
 
 Since `allowBackup=false` and `dataExtractionRules` excludes everything, this JSON export
 is the only backup that exists.
@@ -154,7 +178,7 @@ WinAnsi cannot represent `č ć š ž đ`.
 
 ## No dependency injection framework
 
-`AppContainer` constructs one database, one DataStore and four repositories. Repositories
+`AppContainer` constructs one database, one DataStore and a handful of repositories. Repositories
 take DAOs through their constructors, so tests build them directly against an in-memory
 database without touching `Application`. Hilt would add a KSP round and a layer of
 annotations around a graph that fits on one screen.

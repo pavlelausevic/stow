@@ -43,6 +43,10 @@ import rs.lausevic.stow.data.db.TripSectionEntity
 import rs.lausevic.stow.data.model.ItemKind
 import rs.lausevic.stow.data.model.SectionPhase
 import rs.lausevic.stow.ui.components.StowSheet
+import rs.lausevic.stow.ui.components.Choice
+import rs.lausevic.stow.ui.components.ChoiceDialog
+import rs.lausevic.stow.data.model.Bag
+import rs.lausevic.stow.data.model.QuantityRule
 import rs.lausevic.stow.ui.components.ButtonStyle
 import rs.lausevic.stow.ui.components.FieldBox
 import rs.lausevic.stow.ui.components.FilterRow
@@ -93,20 +97,74 @@ internal fun TripAddSheet(
     val addedText = stringResource(R.string.trip_add_done)
     val defaultSection = stringResource(R.string.section_default)
 
+    // Ručno ukucana stavka koja još nije u katalogu: pita se da li ide i u katalog.
+    var asking by remember { mutableStateOf<String?>(null) }
+    var closeAfterAdd by remember { mutableStateOf(false) }
+
     fun add(catalogItem: CatalogItemEntity?, title: String) {
+        val chosenKind = kind
+        val chosenSection = section
         scope.launch {
             // Putovanje napravljeno "ni od čega" nema nijednu sekciju. Prva dodata stavka
             // je pravi trenutak da se napravi — dugme koje ne radi ništa je gore.
-            val targetId = section?.id
+            val targetId = chosenSection?.id
                 ?: container.trips.addSection(tripId, defaultSection, SectionPhase.PACKING)
-            container.trips.addItem(targetId, catalogItem, title, kind, nights)
+            container.trips.addItem(targetId, catalogItem, title, chosenKind, nights)
             onAdded(addedText)
+            if (closeAfterAdd) onDismiss()
         }
         name = ""
         similar = emptyList()
     }
 
-    StowSheet(onDismiss = onDismiss, imeAware = true, spacing = 12.dp) {
+    /** Slobodan unos: ista stavka iz kataloga (bez duplikata) ili pitanje "i u katalog?". */
+    fun addTyped(close: Boolean) {
+        val title = name.trim()
+        if (title.isEmpty()) return
+        closeAfterAdd = close
+        scope.launch {
+            val existing = container.catalog.exactMatch(title)
+            if (existing != null) add(existing, existing.name) else asking = title
+        }
+    }
+
+    asking?.let { title ->
+        ChoiceDialog(
+            title = stringResource(R.string.add_to_catalogue_title, title),
+            body = stringResource(R.string.add_to_catalogue_body),
+            choices = listOf(
+                Choice(stringResource(R.string.add_to_catalogue_yes), ButtonStyle.INK) {
+                    asking = null
+                    val chosenKind = kind
+                    val sectionTitle = section?.title
+                    scope.launch {
+                        val id = container.catalog.add(
+                            name = title,
+                            kind = chosenKind,
+                            bag = Bag.UNASSIGNED,
+                            rule = QuantityRule.Unspecified,
+                            section = sectionTitle,
+                            note = null,
+                        )
+                        add(container.catalog.byId(id), title)
+                    }
+                },
+                Choice(stringResource(R.string.add_to_catalogue_no), ButtonStyle.GHOST) {
+                    asking = null
+                    add(null, title)
+                },
+            ),
+            onDismiss = { asking = null },
+        )
+    }
+
+    StowSheet(
+        onDismiss = onDismiss,
+        imeAware = true,
+        spacing = 12.dp,
+        dirty = name.isNotBlank(),
+        onSave = { addTyped(close = true) },
+    ) {
         Text(
             stringResource(R.string.trip_add_item),
             style = MaterialTheme.typography.headlineSmall,
@@ -191,8 +249,8 @@ internal fun TripAddSheet(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             StowButton(
                 text = stringResource(R.string.action_add),
-                onClick = { add(null, name) },
-                enabled = name.isNotBlank() && section != null,
+                onClick = { addTyped(close = false) },
+                enabled = name.isNotBlank(),
                 style = ButtonStyle.INK,
                 modifier = Modifier.weight(1f),
             )

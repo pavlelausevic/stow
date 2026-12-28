@@ -21,14 +21,14 @@ import rs.lausevic.stow.data.db.StowDatabase
 import rs.lausevic.stow.data.model.Accommodation
 import rs.lausevic.stow.data.model.PackStatus
 import rs.lausevic.stow.data.model.ItemKind
-import rs.lausevic.stow.data.model.TripActivity
 import rs.lausevic.stow.data.repo.CatalogDto
 import rs.lausevic.stow.data.repo.toEntity
 import rs.lausevic.stow.data.repo.SeedRepository
 import rs.lausevic.stow.data.repo.TransferRepository
 import rs.lausevic.stow.data.repo.TripComposer
 import rs.lausevic.stow.data.repo.TripRepository
-import rs.lausevic.stow.domain.WizardRules
+import rs.lausevic.stow.domain.DefaultContent
+import rs.lausevic.stow.domain.DefaultGroup
 import java.time.LocalDate
 import java.util.Locale
 
@@ -53,16 +53,16 @@ class SeedAndTransferTest {
             assets = context.assets,
             catalogDao = db.catalogDao(),
             travellerDao = db.travellerDao(),
-            templateDao = db.templateDao(),
+            defaultsDao = db.defaultsDao(),
             tripDao = db.tripDao(),
             settings = SettingsStore(context),
             database = db,
         )
         transfer = TransferRepository(
-            db.catalogDao(), db.travellerDao(), db.templateDao(), db.tripDao(), db,
+            db.catalogDao(), db.travellerDao(), db.defaultsDao(), db.tripDao(), db,
         )
-        trips = TripRepository(db.tripDao(), db.templateDao(), db.catalogDao(), db)
-        composer = TripComposer(db.tripDao(), db.catalogDao(), seed, trips, db)
+        trips = TripRepository(db.tripDao(), db.catalogDao(), db.defaultsDao(), db)
+        composer = TripComposer(db.tripDao(), db.catalogDao(), db.defaultsDao(), seed, trips, db)
     }
 
     @After
@@ -72,51 +72,32 @@ class SeedAndTransferTest {
     // drugi test krenuo od vec primenjenog seed-a. Zato se primenjuje direktno.
     private suspend fun applySeed() = seed.apply(seed.read())
 
+    private suspend fun activities(vararg keys: String): List<Long> =
+        keys.map { db.defaultsDao().activityBySeedKey(it)!!.id }
+
     // --- seed ---
 
     @Test
-    fun `the seed file parses and covers every section its templates reference`() {
+    fun `the seed file parses and every default group points at something real`() {
+        // Grupa koja pokazuje na nepostojeci kljuc tiho ne uradi nista, pa bi
+        // "plaza" prosla bez kupaceg i niko ne bi primetio dok ne bude kasno.
         val file = seed.read()
         assertTrue("seed mora imati stavke", file.items.size > 100)
-        assertTrue("seed mora imati oba šablona", file.templates.size == 2)
-
         val sectionKeys = file.sections.map { it.key }.toSet()
-        file.templates.forEach { template ->
-            template.sections.forEach { key ->
-                assertTrue("šablon ${template.key} traži nepostojeću sekciju $key", key in sectionKeys)
-            }
-        }
+        val itemKeys = file.items.map { it.key }.toSet()
+        val activityKeys = file.activities.map { it.key }.toSet()
+        assertEquals("12 aktivnosti", 12, activityKeys.size)
+
         file.items.forEach { item ->
             assertTrue("stavka ${item.key} je u nepostojećoj sekciji ${item.section}", item.section in sectionKeys)
         }
-    }
-
-    @Test
-    fun `every item key the wizard rules mention actually exists`() {
-        // Pravilo koje pokazuje na nepostojeci kljuc tiho ne uradi nista, pa bi
-        // "plaza" prosla bez kupaceg i niko ne bi primetio dok ne bude kasno.
-        val file = seed.read()
-        val itemKeys = file.items.map { it.key }.toSet()
-        val sectionKeys = file.sections.map { it.key }.toSet()
-
-        val allRules = Accommodation.entries.flatMap { accommodation ->
-            listOf(null, 3, 7, 14, 30).flatMap { nights ->
-                WizardRules.rulesFor(
-                    WizardRules.Answers(accommodation, nights, TripActivity.entries.toSet()),
-                )
-            }
+        file.defaults.forEach { group ->
+            group.sections.forEach { assertTrue("${group.group} traži sekciju $it", it in sectionKeys) }
+            group.items.forEach { assertTrue("${group.group} traži stavku $it", it in itemKeys) }
+            group.activity?.let { assertTrue("${group.group} traži aktivnost $it", it in activityKeys) }
         }
-
-        allRules.forEach { rule ->
-            rule.items.forEach { key ->
-                assertTrue("pravilo ${rule.id} traži nepostojeću stavku $key", key in itemKeys)
-            }
-            rule.sections.forEach { key ->
-                assertTrue("pravilo ${rule.id} traži nepostojeću sekciju $key", key in sectionKeys)
-            }
-            rule.quantityOverrides.keys.forEach { key ->
-                assertTrue("pravilo ${rule.id} menja količinu nepostojećoj stavci $key", key in itemKeys)
-            }
+        activityKeys.forEach { key ->
+            assertTrue("aktivnost $key nema podrazumevani sadržaj", file.defaults.any { it.activity == key })
         }
     }
 
@@ -124,30 +105,42 @@ class SeedAndTransferTest {
     fun `seeding is idempotent — running it twice changes nothing`() = runBlocking {
         applySeed()
         val afterFirst = db.catalogDao().count()
-        val templatesAfterFirst = db.templateDao().count()
+        val activitiesAfterFirst = db.defaultsDao().activities().size
+        val entriesAfterFirst = db.defaultsDao().entries().size
         assertTrue(afterFirst > 100)
+        assertTrue(entriesAfterFirst > 50)
 
         applySeed()
 
         assertEquals("drugi prolaz ne sme da duplira katalog", afterFirst, db.catalogDao().count())
-        assertEquals(templatesAfterFirst, db.templateDao().count())
+        assertEquals(activitiesAfterFirst, db.defaultsDao().activities().size)
+        assertEquals(entriesAfterFirst, db.defaultsDao().entries().size)
         assertEquals(2, db.travellerDao().count())
     }
 
     @Test
-    fun `only core items enter a template, so a swimsuit does not join a December business trip`() =
+    fun `a default group the user emptied is not filled again by the next seed`() = runBlocking {
+        applySeed()
+        val defaults = rs.lausevic.stow.data.repo.DefaultsRepository(db.defaultsDao(), db)
+        defaults.setGroupItems(DefaultGroup.Stay(Accommodation.APARTMENT), emptyList())
+        assertEquals(0, db.defaultsDao().countInGroup("stay.APARTMENT", null))
+
+        seed.apply(seed.read(), fromVersion = 3)
+
+        assertEquals("ispražnjena grupa ostaje prazna", 0, db.defaultsDao().countInGroup("stay.APARTMENT", null))
+    }
+
+    @Test
+    fun `only core items are always packed, so a swimsuit does not join a December business trip`() =
         runBlocking {
             applySeed()
-            val hotel = db.templateDao().bySeedKey("hotel")!!
-            val entries = db.templateDao().resolvedEntries(hotel.id)
-            assertTrue(entries.isNotEmpty())
-            assertTrue(
-                "kupaći kostim nije core stavka",
-                entries.none { it.catalogSeedKey == "swimsuit" },
-            )
-            assertTrue("pasoš jeste", entries.any { it.catalogSeedKey == "passport" })
+            val catalog = db.catalogDao()
+            val always = db.defaultsDao().entries().filter { it.groupKey == DefaultGroup.Always.key }
+            val keys = always.mapNotNull { catalog.byId(it.catalogItemId)?.seedKey }.toSet()
+            assertTrue(keys.isNotEmpty())
+            assertTrue("kupaći kostim nije uvek", "swimsuit" !in keys)
+            assertTrue("pasoš jeste", "passport" in keys)
         }
-
 
     @Test
     fun `a trip follows the language, except for what the user typed himself`() = runBlocking {
@@ -164,7 +157,7 @@ class SeedAndTransferTest {
                     startDate = start,
                     endDate = start + 7,
                     accommodation = Accommodation.APARTMENT,
-                    activities = emptySet(),
+                    activityIds = emptyList(),
                 ),
             )
             val sectionId = trips.sections(tripId).first().id
@@ -214,7 +207,7 @@ class SeedAndTransferTest {
                 endDate = start + 14,
                 accommodation = Accommodation.APARTMENT,
                 // Obe aktivnosti traze "nicer_shoes".
-                activities = setOf(TripActivity.BUSINESS, TripActivity.FORMAL, TripActivity.BEACH),
+                activityIds = activities("business", "formal", "beach"),
             ),
         )
 
@@ -237,14 +230,14 @@ class SeedAndTransferTest {
         applySeed()
         val start = LocalDate.of(2026, 9, 12).toEpochDay()
         val tripId = composer.compose(
-            TripComposer.Request("Dugo", null, start, start + 14, Accommodation.APARTMENT, emptySet()),
+            TripComposer.Request("Dugo", null, start, start + 14, Accommodation.APARTMENT, emptyList()),
         )
 
         val socks = trips.items(tripId).first { it.catalogItemId == db.catalogDao().bySeedKey("socks")!!.id }
         assertEquals("preko dve nedelje se pere, ne pakuje", 10, socks.quantityCount)
 
         val rotation = trips.items(tripId).firstOrNull {
-            it.ruleId == WizardRules.RULE_NIGHTS_GTE5
+            it.ruleId == DefaultContent.RULE_NIGHTS_GTE5
         }
         assertNotNull("stavke iz pravila moraju da nose svoj ruleId", rotation)
     }
@@ -253,7 +246,7 @@ class SeedAndTransferTest {
     fun `every generated item can say which rule put it there`() = runBlocking {
         applySeed()
         val tripId = composer.compose(
-            TripComposer.Request("Bez datuma", null, null, null, Accommodation.HOTEL, emptySet()),
+            TripComposer.Request("Bez datuma", null, null, null, Accommodation.HOTEL, emptyList()),
         )
         val items = trips.items(tripId)
         assertTrue(items.isNotEmpty())
@@ -271,7 +264,7 @@ class SeedAndTransferTest {
         applySeed()
         val start = LocalDate.of(2026, 9, 12).toEpochDay()
         val tripId = composer.compose(
-            TripComposer.Request("Split", "Split", start, start + 7, Accommodation.APARTMENT, setOf(TripActivity.BEACH)),
+            TripComposer.Request("Split", "Split", start, start + 7, Accommodation.APARTMENT, activities("beach")),
         )
         val items = trips.items(tripId)
         trips.setStatus(items[0].id, PackStatus.PACKED)
@@ -295,7 +288,7 @@ class SeedAndTransferTest {
     fun `import into an empty database restores everything`() = runBlocking {
         applySeed()
         val tripId = composer.compose(
-            TripComposer.Request("Split", "Split", null, null, Accommodation.APARTMENT, emptySet()),
+            TripComposer.Request("Split", "Split", null, null, Accommodation.APARTMENT, emptyList()),
         )
         val expectedItems = trips.items(tripId).size
         val backup = transfer.export()
@@ -303,7 +296,7 @@ class SeedAndTransferTest {
         val fresh = Room.inMemoryDatabaseBuilder(context, StowDatabase::class.java)
             .allowMainThreadQueries().build()
         val freshTransfer = TransferRepository(
-            fresh.catalogDao(), fresh.travellerDao(), fresh.templateDao(), fresh.tripDao(), fresh,
+            fresh.catalogDao(), fresh.travellerDao(), fresh.defaultsDao(), fresh.tripDao(), fresh,
         )
 
         freshTransfer.import(backup)
@@ -330,11 +323,11 @@ class SeedAndTransferTest {
         val fresh = Room.inMemoryDatabaseBuilder(context, StowDatabase::class.java)
             .allowMainThreadQueries().build()
         val freshSeed = SeedRepository(
-            context.assets, fresh.catalogDao(), fresh.travellerDao(), fresh.templateDao(),
+            context.assets, fresh.catalogDao(), fresh.travellerDao(), fresh.defaultsDao(),
             fresh.tripDao(), SettingsStore(context), fresh,
         )
         val freshTransfer = TransferRepository(
-            fresh.catalogDao(), fresh.travellerDao(), fresh.templateDao(), fresh.tripDao(), fresh,
+            fresh.catalogDao(), fresh.travellerDao(), fresh.defaultsDao(), fresh.tripDao(), fresh,
         )
         freshSeed.apply(freshSeed.read())
 
@@ -358,12 +351,12 @@ class SeedAndTransferTest {
         .allowMainThreadQueries().build()
 
     private fun seedFor(target: StowDatabase) = SeedRepository(
-        context.assets, target.catalogDao(), target.travellerDao(), target.templateDao(),
+        context.assets, target.catalogDao(), target.travellerDao(), target.defaultsDao(),
         target.tripDao(), SettingsStore(context), target,
     )
 
     private fun transferFor(target: StowDatabase) = TransferRepository(
-        target.catalogDao(), target.travellerDao(), target.templateDao(), target.tripDao(), target,
+        target.catalogDao(), target.travellerDao(), target.defaultsDao(), target.tripDao(), target,
     )
 
     @Test
@@ -402,18 +395,16 @@ class SeedAndTransferTest {
             seedFor(fresh).apply(seedFor(fresh).read())
             val catalogBefore = fresh.catalogDao().count()
             val travellersBefore = fresh.travellerDao().count()
-            val templatesBefore = fresh.templateDao().count()
-            val sectionsBefore = fresh.templateDao().allSections().size
-            val entriesBefore = fresh.templateDao().allEntries().size
+            val activitiesBefore = fresh.defaultsDao().activities().size
+            val entriesBefore = fresh.defaultsDao().entries().size
 
             transferFor(fresh).import(backup)
             transferFor(fresh).import(backup)
 
             assertEquals("katalog", catalogBefore, fresh.catalogDao().count())
             assertEquals("putnici", travellersBefore, fresh.travellerDao().count())
-            assertEquals("šabloni", templatesBefore, fresh.templateDao().count())
-            assertEquals("sekcije šablona", sectionsBefore, fresh.templateDao().allSections().size)
-            assertEquals("stavke šablona", entriesBefore, fresh.templateDao().allEntries().size)
+            assertEquals("aktivnosti", activitiesBefore, fresh.defaultsDao().activities().size)
+            assertEquals("podrazumevani sadržaj", entriesBefore, fresh.defaultsDao().entries().size)
             fresh.close()
         } finally {
             Locale.setDefault(previous)
@@ -421,19 +412,65 @@ class SeedAndTransferTest {
     }
 
     @Test
-    fun `importing the same backup twice duplicates no template`() = runBlocking {
+    fun `importing the same backup twice duplicates no activity or default entry`() = runBlocking {
         applySeed()
+        val defaults = rs.lausevic.stow.data.repo.DefaultsRepository(db.defaultsDao(), db)
+        val custom = defaults.addActivity("Ronjenje")
+        val towel = db.catalogDao().bySeedKey("beach_towel")!!.id
+        defaults.setGroupItems(DefaultGroup.Activity(custom), listOf(towel))
         val backup = transfer.export()
         val fresh = freshDb()
         seedFor(fresh).apply(seedFor(fresh).read())
-        val templates = fresh.templateDao().count()
-        val entries = fresh.templateDao().allEntries().size
 
+        transferFor(fresh).import(backup)
+        val activities = fresh.defaultsDao().activities().size
+        val entries = fresh.defaultsDao().entries().size
         transferFor(fresh).import(backup)
         transferFor(fresh).import(transferFor(fresh).export())
 
-        assertEquals(templates, fresh.templateDao().count())
-        assertEquals(entries, fresh.templateDao().allEntries().size)
+        assertEquals(db.defaultsDao().activities().size, activities)
+        assertEquals(activities, fresh.defaultsDao().activities().size)
+        assertEquals(entries, fresh.defaultsDao().entries().size)
+        val diving = fresh.defaultsDao().activities().first { it.name == "Ronjenje" }
+        assertEquals(
+            "vlastita aktivnost nosi svoje stavke",
+            1,
+            fresh.defaultsDao().countInGroup("activity", diving.id),
+        )
+        fresh.close()
+    }
+
+    @Test
+    fun `trash and tombstones travel with the backup and a deleted trip is never revived`() = runBlocking {
+        applySeed()
+        val kept = composer.compose(
+            TripComposer.Request("U kanti", null, null, null, Accommodation.HOTEL, emptyList()),
+        )
+        val gone = composer.compose(
+            TripComposer.Request("Obrisano", null, null, null, Accommodation.HOTEL, emptyList()),
+        )
+        val goneUuid = db.tripDao().byId(gone)!!.uuid
+        val early = transfer.export()
+        val fresh = freshDb()
+        transferFor(fresh).import(early)
+        assertEquals(2, fresh.tripDao().all().size)
+
+        trips.moveToTrash(kept)
+        trips.moveToTrash(gone)
+        trips.deleteForever(gone)
+        val backup = transfer.export()
+
+        transferFor(fresh).import(backup)
+        // Uvoz nikad ne brise: trajno obrisano na drugom telefonu ide u kantu, odakle
+        // ga korisnik brise sam ili ga kanta isprazni posle 30 dana.
+        val restored = fresh.tripDao().all()
+        assertEquals(2, restored.size)
+        assertTrue("kanta i nadgrobni zapis putuju sa kopijom", restored.all { it.deletedAt != null })
+        assertEquals(1, fresh.defaultsDao().tombstones().size)
+
+        // Uvoz stare kopije u kojoj je obrisano putovanje jos zivo ne sme da ga vrati.
+        transfer.import(early)
+        assertTrue(db.tripDao().all().none { it.uuid == goneUuid })
         fresh.close()
     }
 
@@ -459,7 +496,7 @@ class SeedAndTransferTest {
             assertEquals(count, db.catalogDao().count())
 
             val tripId = composer.compose(
-                TripComposer.Request("Split", null, null, null, Accommodation.HOTEL, emptySet()),
+                TripComposer.Request("Split", null, null, null, Accommodation.HOTEL, emptyList()),
             )
             val item = trips.items(tripId).first { it.catalogItemId == passport.id }
             assertEquals("Moj pasoš", item.title)
@@ -493,7 +530,7 @@ class SeedAndTransferTest {
 
     @Test
     fun `a backup from a newer schema is refused rather than half-applied`() = runBlocking {
-        val text = transfer.export().replace("\"schema\": 1", "\"schema\": 99")
+        val text = transfer.export().replace(Regex("\"schema\": \\d+"), "\"schema\": 99")
         try {
             transfer.import(text)
             throw AssertionError("uvoz je trebalo da odbije noviju šemu")

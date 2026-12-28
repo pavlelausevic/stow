@@ -19,6 +19,25 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.text.style.TextAlign
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import rs.lausevic.stow.data.db.TRASH_DAYS
+import rs.lausevic.stow.ui.components.Choice
+import rs.lausevic.stow.ui.components.ChoiceDialog
+import rs.lausevic.stow.ui.components.StowSheet
+import rs.lausevic.stow.ui.theme.StowShapes
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -62,18 +81,35 @@ fun TripsScreen(
     onSelectTab: (BottomDestination) -> Unit,
     onOpenTrip: (Long) -> Unit,
     onNewTrip: () -> Unit,
+    trashedTripId: Long? = null,
+    onTrashedShown: () -> Unit = {},
 ) {
-    val flow = remember(container) {
-        combine(
-            container.trips.observeAll(),
-            container.trips.observeAllProgress(),
-            container.trips.observeLeftBehindCounts(),
-        ) { trips, progress, leftBehind ->
-            val byTrip = progress.associateBy { it.tripId }
-            trips.map { TripRow(it, byTrip[it.id], leftBehind[it.id] ?: 0) }
+    val scope = rememberCoroutineScope()
+    fun rows(trips: kotlinx.coroutines.flow.Flow<List<TripEntity>>) = combine(
+        trips,
+        container.trips.observeAllProgress(),
+        container.trips.observeLeftBehindCounts(),
+    ) { list, progress, leftBehind ->
+        val byTrip = progress.associateBy { it.tripId }
+        list.map { TripRow(it, byTrip[it.id], leftBehind[it.id] ?: 0) }
+    }
+    val rows by remember(container) { rows(container.trips.observeActive()) }.collectAsState(initial = emptyList())
+    val archived by remember(container) { rows(container.trips.observeArchived()) }.collectAsState(initial = emptyList())
+    val trash by remember(container) { container.trips.observeTrash() }.collectAsState(initial = emptyList())
+    // Arhiva i kanta su podrazumevano skupljene: na početnom ekranu je ono što se pakuje.
+    var archiveOpen by rememberSaveable { mutableStateOf(false) }
+    var trashOpen by rememberSaveable { mutableStateOf(false) }
+    var trashSheet by remember { mutableStateOf<TripEntity?>(null) }
+    var undoTrip by remember { mutableStateOf<Long?>(null) }
+
+    LaunchedEffect(trashedTripId) {
+        if (trashedTripId != null) {
+            undoTrip = trashedTripId
+            onTrashedShown()
+            delay(5000)
+            undoTrip = null
         }
     }
-    val rows by flow.collectAsState(initial = emptyList())
 
     val activeCount by remember { container.trips.observeActiveCount() }.collectAsState(initial = 0)
     val archivedCount by remember { container.trips.observeArchivedCount() }.collectAsState(initial = 0)
@@ -96,35 +132,225 @@ fun TripsScreen(
         },
         bottomBar = { StowBottomBar(destinations, route, onSelectTab) },
     ) {
-        if (rows.isEmpty()) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                EmptyState(
-                    title = stringResource(R.string.trips_empty_title),
-                    body = stringResource(R.string.trips_empty_body, itemCount, taskCount),
-                    action = {
-                        StowButton(
-                            text = stringResource(R.string.trips_empty_action),
-                            onClick = onNewTrip,
-                            style = ButtonStyle.ACCENT,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    },
-                    secondary = stringResource(R.string.trips_empty_secondary),
-                )
-            }
-        } else {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp),
-            ) {
-                items(rows, key = { it.trip.id }) { row ->
-                    TripTagCard(row, onClick = { onOpenTrip(row.trip.id) })
+        Box(Modifier.fillMaxSize()) {
+            if (rows.isEmpty() && archived.isEmpty() && trash.isEmpty()) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    EmptyState(
+                        title = stringResource(R.string.trips_empty_title),
+                        body = stringResource(R.string.trips_empty_body, itemCount, taskCount),
+                        action = {
+                            StowButton(
+                                text = stringResource(R.string.trips_empty_action),
+                                onClick = onNewTrip,
+                                style = ButtonStyle.ACCENT,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        },
+                        secondary = stringResource(R.string.trips_empty_secondary),
+                    )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 96.dp),
+                ) {
+                    items(rows, key = { it.trip.id }) { row ->
+                        TripTagCard(row, onClick = { onOpenTrip(row.trip.id) })
+                    }
+                    if (archived.isNotEmpty()) {
+                        item(key = "archive") {
+                            FoldHeader(stringResource(R.string.trips_archive_header), archived.size, archiveOpen) {
+                                archiveOpen = !archiveOpen
+                            }
+                        }
+                        if (archiveOpen) {
+                            items(archived, key = { "a" + it.trip.id }) { row ->
+                                TripTagCard(row, onClick = { onOpenTrip(row.trip.id) })
+                            }
+                        }
+                    }
+                    if (trash.isNotEmpty()) {
+                        item(key = "trash") {
+                            FoldHeader(stringResource(R.string.trips_trash_header), trash.size, trashOpen) {
+                                trashOpen = !trashOpen
+                            }
+                        }
+                        if (trashOpen) {
+                            items(trash, key = { "t" + it.id }) { trip ->
+                                TrashRow(trip, onClick = { trashSheet = trip })
+                            }
+                        }
+                    }
                 }
             }
+
+            undoTrip?.let { id ->
+                UndoBar(
+                    text = stringResource(R.string.trips_trashed),
+                    action = stringResource(R.string.action_undo),
+                    onAction = {
+                        undoTrip = null
+                        scope.launch { container.trips.restoreFromTrash(id) }
+                    },
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
+            }
         }
+    }
+
+    trashSheet?.let { trip ->
+        TrashSheet(
+            trip = trip,
+            onRestore = {
+                trashSheet = null
+                scope.launch { container.trips.restoreFromTrash(trip.id) }
+            },
+            onDeleteForever = {
+                trashSheet = null
+                scope.launch { container.trips.deleteForever(trip.id) }
+            },
+            onDismiss = { trashSheet = null },
+        )
+    }
+}
+
+/** Zaglavlje skupljene grupe (Arhiva, Kanta): dodir otvara i zatvara, broj stoji uz naziv. */
+@Composable
+private fun FoldHeader(title: String, count: Int, open: Boolean, onToggle: () -> Unit) {
+    val c = StowTheme.state
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(StowShapes.pill)
+            .clickable(onClick = onToggle)
+            .padding(horizontal = 4.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(9.dp),
+    ) {
+        Text(title, style = MaterialTheme.typography.titleSmall, color = c.ink2)
+        MicroLabel(count.toString(), color = c.muted)
+        Box(
+            Modifier
+                .weight(1f)
+                .height(2.dp)
+                .clip(StowShapes.pill)
+                .background(c.line),
+        )
+        Icon(
+            imageVector = StowIcons.Chevron,
+            contentDescription = null,
+            tint = c.ink2,
+            modifier = Modifier
+                .size(18.dp)
+                .rotate(if (open) 90f else 0f),
+        )
+    }
+}
+
+@Composable
+private fun TrashRow(trip: TripEntity, onClick: () -> Unit) {
+    val c = StowTheme.state
+    val daysLeft = trashDaysLeft(trip.deletedAt ?: 0L, System.currentTimeMillis())
+    StowCard(onClick = onClick, modifier = Modifier.alpha(0.7f)) {
+        Column(Modifier.fillMaxWidth().padding(14.dp)) {
+            Text(
+                trip.name,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            MicroLabel(
+                pluralStringResource(R.plurals.trash_days_left, daysLeft, daysLeft),
+                Modifier.padding(top = 2.dp),
+                color = c.muted,
+            )
+        }
+    }
+}
+
+/** Koliko punih dana putovanje još stoji u kanti; nikad manje od jednog. */
+internal fun trashDaysLeft(deletedAt: Long, now: Long): Int {
+    val elapsed = java.util.concurrent.TimeUnit.MILLISECONDS.toDays(now - deletedAt).toInt()
+    return (TRASH_DAYS - elapsed).coerceAtLeast(1)
+}
+
+@Composable
+private fun TrashSheet(
+    trip: TripEntity,
+    onRestore: () -> Unit,
+    onDeleteForever: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var confirming by remember { mutableStateOf(false) }
+    StowSheet(onDismiss = onDismiss, spacing = 12.dp) {
+        Text(
+            trip.name,
+            style = MaterialTheme.typography.headlineSmall,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Text(
+            stringResource(R.string.trash_sheet_body),
+            style = MaterialTheme.typography.bodyMedium,
+            color = StowTheme.state.ink2,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        StowButton(
+            text = stringResource(R.string.trash_restore),
+            onClick = onRestore,
+            style = ButtonStyle.INK,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        StowButton(
+            text = stringResource(R.string.trash_delete_forever),
+            onClick = { confirming = true },
+            style = ButtonStyle.GHOST,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+    if (confirming) {
+        ChoiceDialog(
+            title = stringResource(R.string.trash_delete_confirm_title, trip.name),
+            body = stringResource(R.string.trash_delete_confirm_body),
+            choices = listOf(
+                Choice(stringResource(R.string.trash_delete_forever), ButtonStyle.INK) {
+                    confirming = false
+                    onDeleteForever()
+                },
+                Choice(stringResource(R.string.action_cancel), ButtonStyle.GHOST) { confirming = false },
+            ),
+            onDismiss = { confirming = false },
+        )
+    }
+}
+
+/** Poruka sa jednom radnjom ("Poništi"), iznad donje navigacije; nestaje sama. */
+@Composable
+private fun UndoBar(text: String, action: String, onAction: () -> Unit, modifier: Modifier = Modifier) {
+    val c = StowTheme.state
+    Row(
+        modifier
+            .fillMaxWidth()
+            .padding(16.dp)
+            .clip(StowShapes.card)
+            .background(c.ink)
+            .padding(start = 16.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = c.onInk, modifier = Modifier.weight(1f))
+        Text(
+            action,
+            style = MaterialTheme.typography.labelLarge,
+            color = c.onInk,
+            modifier = Modifier
+                .clip(StowShapes.pill)
+                .clickable(onClick = onAction)
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+        )
     }
 }
 

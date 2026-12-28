@@ -47,7 +47,7 @@ import rs.lausevic.stow.ui.theme.StowTheme
  *      aktivna navigacija je pilula iza ikone, fokus polja je unutrašnji prsten.
  */
 
-/** Verzalna mikro-oznaka: RUČNI, PREDATI, naziv sekcije. Jedino mesto gde verzal ostaje. */
+/** Mikro-oznaka: naziv polja ili sekcije, brojač, napomena. Rečenični slog. */
 @Composable
 fun MicroLabel(
     text: String,
@@ -55,7 +55,7 @@ fun MicroLabel(
     color: Color = StowTheme.state.muted,
 ) {
     Text(
-        text = text.uppercase(),
+        text = text,
         style = MaterialTheme.typography.labelSmall,
         color = color,
         modifier = modifier,
@@ -79,7 +79,7 @@ fun Pill(
         PillTone.SOLID -> Triple(c.onInk, c.ink, c.ink)
     }
     Text(
-        text = text.uppercase(),
+        text = text,
         style = MaterialTheme.typography.labelSmall,
         color = fg,
         maxLines = 1,
@@ -326,8 +326,8 @@ fun <T> FilterRow(
         items(options) { option ->
             val on = option == selected
             Text(
-                text = label(option).uppercase(),
-                style = MaterialTheme.typography.labelSmall,
+                text = label(option),
+                style = MaterialTheme.typography.labelMedium,
                 color = if (on) c.onInk else c.ink2,
                 maxLines = 1,
                 modifier = Modifier
@@ -376,8 +376,8 @@ fun <T> SegmentedControl(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = label(option).uppercase(),
-                    style = MaterialTheme.typography.labelSmall,
+                    text = label(option),
+                    style = MaterialTheme.typography.labelMedium,
                     color = if (on) c.onInk else c.ink2,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

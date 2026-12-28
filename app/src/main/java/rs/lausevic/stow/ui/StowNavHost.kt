@@ -21,6 +21,10 @@ import rs.lausevic.stow.data.Settings
 import rs.lausevic.stow.ui.components.BottomDestination
 import rs.lausevic.stow.ui.components.StowIcons
 import rs.lausevic.stow.ui.screens.CatalogueScreen
+import rs.lausevic.stow.ui.screens.DefaultGroupScreen
+import rs.lausevic.stow.ui.screens.DefaultsScreen
+import rs.lausevic.stow.domain.DefaultGroup
+import androidx.compose.runtime.collectAsState
 import rs.lausevic.stow.ui.screens.LicencesScreen
 import rs.lausevic.stow.ui.screens.ReturnSummaryScreen
 import rs.lausevic.stow.ui.screens.SettingsScreen
@@ -38,6 +42,13 @@ object Routes {
     const val TRIP = "trip"
     const val RETURN_SUMMARY = "return-summary"
     const val LICENCES = "licences"
+    const val DEFAULTS = "defaults"
+    const val DEFAULT_GROUP = "default-group"
+    const val TRASHED = "trashed"
+
+    /** Grupa u ruti: ključ i aktivnost (-1 kad je nema). */
+    fun defaultGroup(group: DefaultGroup) =
+        "$DEFAULT_GROUP/${group.key}/${(group as? DefaultGroup.Activity)?.activityId ?: -1}"
 
     fun trip(id: Long) = "$TRIP/$id"
     fun returnSummary(id: Long) = "$RETURN_SUMMARY/$id"
@@ -75,8 +86,12 @@ fun StowNavHost(
     }
 
     NavHost(navController = navController, startDestination = Routes.TRIPS) {
-        composable(Routes.TRIPS) {
+        composable(Routes.TRIPS) { backStackEntry ->
+            val handle = backStackEntry.savedStateHandle
+            val trashed by handle.getStateFlow<Long?>(Routes.TRASHED, null).collectAsState()
             TripsScreen(
+                trashedTripId = trashed,
+                onTrashedShown = { handle[Routes.TRASHED] = null },
                 container = container,
                 destinations = destinations,
                 route = route,
@@ -109,6 +124,30 @@ fun StowNavHost(
                 route = route,
                 onSelectTab = { navController.switchTab(it.route) },
                 onOpenLicences = { navController.navigate(Routes.LICENCES) },
+                onOpenDefaults = { navController.navigate(Routes.DEFAULTS) },
+            )
+        }
+        composable(Routes.DEFAULTS) {
+            DefaultsScreen(
+                container = container,
+                onBack = { navController.popBackStack() },
+                onOpenGroup = { navController.navigate(Routes.defaultGroup(it)) },
+            )
+        }
+        composable(
+            route = "${Routes.DEFAULT_GROUP}/{key}/{activityId}",
+            arguments = listOf(
+                navArgument("key") { type = NavType.StringType },
+                navArgument("activityId") { type = NavType.LongType },
+            ),
+        ) { backStackEntry ->
+            val key = backStackEntry.arguments?.getString("key").orEmpty()
+            val activityId = backStackEntry.arguments?.getLong("activityId")?.takeIf { it >= 0 }
+            val group = DefaultGroup.of(key, activityId) ?: return@composable
+            DefaultGroupScreen(
+                container = container,
+                group = group,
+                onBack = { navController.popBackStack() },
             )
         }
         composable(Routes.LICENCES) {
@@ -135,6 +174,15 @@ fun StowNavHost(
                 settings = settings,
                 onBack = { navController.popBackStack() },
                 onFinish = { navController.navigate(Routes.returnSummary(tripId)) },
+                onTrashed = { id ->
+                    // Putovanje u kanti nema svoj ekran: nazad na listu, gde stoji "Poništi".
+                    navController.getBackStackEntry(Routes.TRIPS).savedStateHandle[Routes.TRASHED] = id
+                    navController.popBackStack(Routes.TRIPS, inclusive = false)
+                },
+                onOpenTrip = { id ->
+                    navController.popBackStack()
+                    navController.navigate(Routes.trip(id))
+                },
             )
         }
         composable(

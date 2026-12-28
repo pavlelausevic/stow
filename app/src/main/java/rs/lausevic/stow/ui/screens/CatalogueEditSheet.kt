@@ -111,6 +111,41 @@ fun CatalogueEditSheet(
             ?: QuantityRule.Fixed(1)
     }
 
+    fun save() {
+        if (name.isBlank()) return
+        scope.launch {
+            if (existing == null) {
+                container.catalog.add(
+                    name = name,
+                    kind = kind,
+                    bag = bag,
+                    rule = rule,
+                    section = section.takeIf { it.isNotBlank() },
+                    note = note.takeIf { it.isNotBlank() },
+                    photoPath = photoPath,
+                )
+            } else {
+                container.catalog.update(
+                    item = existing,
+                    name = name,
+                    kind = kind,
+                    bag = bag,
+                    section = section.takeIf { it.isNotBlank() },
+                    note = note.takeIf { it.isNotBlank() },
+                    photoPath = photoPath,
+                )
+            }
+            if (originalPhoto != null && originalPhoto != photoPath) photos.delete(originalPhoto)
+            onDismiss()
+        }
+    }
+
+    // Izmenjeno u odnosu na otvoreno stanje: zatvaranje dodirom van ili Nazad pita.
+    val dirty = name != existing?.name.orEmpty() || note != existing?.note.orEmpty() ||
+        section != existing?.defaultSection.orEmpty() || kind != (existing?.kind ?: ItemKind.ITEM) ||
+        bag != (existing?.defaultBag ?: Bag.CHECKED) || photoPath != originalPhoto
+
+
     val picker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia(),
     ) { uri ->
@@ -134,7 +169,14 @@ fun CatalogueEditSheet(
         }
     }
 
-    StowSheet(onDismiss = cancel, imeAware = true, scrollable = true, spacing = 10.dp) {
+    StowSheet(
+        onDismiss = cancel,
+        imeAware = true,
+        scrollable = true,
+        spacing = 10.dp,
+        dirty = dirty,
+        onSave = if (name.isNotBlank()) ::save else null,
+    ) {
         Text(
             text = stringResource(
                 if (existing == null) R.string.catalogue_add else R.string.action_edit,
@@ -293,34 +335,7 @@ fun CatalogueEditSheet(
             )
             StowButton(
                 text = stringResource(R.string.action_save),
-                onClick = {
-                    if (name.isBlank()) return@StowButton
-                    scope.launch {
-                        if (existing == null) {
-                            container.catalog.add(
-                                name = name,
-                                kind = kind,
-                                bag = bag,
-                                rule = rule,
-                                section = section.takeIf { it.isNotBlank() },
-                                note = note.takeIf { it.isNotBlank() },
-                                photoPath = photoPath,
-                            )
-                        } else {
-                            container.catalog.update(
-                                item = existing,
-                                name = name,
-                                kind = kind,
-                                bag = bag,
-                                section = section.takeIf { it.isNotBlank() },
-                                note = note.takeIf { it.isNotBlank() },
-                                photoPath = photoPath,
-                            )
-                        }
-                        if (originalPhoto != null && originalPhoto != photoPath) photos.delete(originalPhoto)
-                        onDismiss()
-                    }
-                },
+                onClick = ::save,
                 enabled = name.isNotBlank(),
                 modifier = Modifier.weight(1f),
             )

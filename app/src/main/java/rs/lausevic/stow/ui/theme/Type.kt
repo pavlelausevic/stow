@@ -45,8 +45,8 @@ private val TrimmedLineHeight = LineHeightStyle(
 )
 
 /**
- * Tipografska skala. Naslovi su u rečeničnom slogu — verzal je ostao samo na
- * mikro-oznakama (`labelSmall`), gde radi kao etiketa, a ne kao stil.
+ * Tipografska skala. Sve je u rečeničnom slogu, bez razmaka između slova: verzalne
+ * mikro-oznake sa razmakom su delovale kao mašinski ispis i teško su se čitale.
  */
 fun stowTypography(display: FontFamily, body: FontFamily) = Typography(
     displaySmall = TextStyle(
@@ -122,13 +122,12 @@ fun stowTypography(display: FontFamily, body: FontFamily) = Typography(
         fontSize = 12.sp,
         lineHeight = 16.sp,
     ),
-    // Mikro-oznaka: verzal sa razmakom. RUČNI, PREDATI, nazivi sekcija.
+    // Mikro-oznaka: nazivi polja i sekcija, brojači, napomene ispod reda.
     labelSmall = TextStyle(
         fontFamily = display,
         fontFeatureSettings = TABULAR_FIGURES,
         fontWeight = FontWeight.Medium,
-        fontSize = 10.sp,
-        lineHeight = 14.sp,
-        letterSpacing = 1.4.sp,
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
     ),
 )

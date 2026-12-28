@@ -8,6 +8,9 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,6 +24,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import rs.lausevic.stow.ui.components.TravellerChip
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -69,6 +74,7 @@ fun SettingsScreen(
     route: String,
     onSelectTab: (BottomDestination) -> Unit,
     onOpenLicences: () -> Unit,
+    onOpenDefaults: () -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -84,6 +90,8 @@ fun SettingsScreen(
     val noBrowserText = stringResource(R.string.settings_no_browser)
     val importedFormat = stringResource(R.string.import_done)
     val badVersionFormat = stringResource(R.string.import_bad_version, 0)
+    val travellersLockedText = stringResource(R.string.settings_travellers_locked)
+    val travellers by remember { container.catalog.observeTravellers() }.collectAsState(initial = emptyList())
 
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json"),
@@ -145,6 +153,44 @@ fun SettingsScreen(
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
+            // Ono što se menja često stoji gore: šta ide na putovanje, pa ko putuje.
+            item { SectionHeader(stringResource(R.string.settings_group_lists)) }
+            item {
+                ItemGroup {
+                    SettingRow(
+                        title = stringResource(R.string.settings_defaults),
+                        note = stringResource(R.string.settings_defaults_note),
+                        onClick = onOpenDefaults,
+                    ) { Icon(StowIcons.Chevron, null, tint = StowTheme.state.ink2, modifier = Modifier.size(20.dp)) }
+                }
+            }
+
+            item { SectionHeader(stringResource(R.string.settings_group_travellers)) }
+            item {
+                ItemGroup {
+                    travellers.forEachIndexed { index, traveller ->
+                        if (index > 0) RowDivider()
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(11.dp),
+                        ) {
+                            TravellerChip(traveller.name)
+                            Text(traveller.name, style = MaterialTheme.typography.titleSmall)
+                        }
+                    }
+                    RowDivider()
+                    // Zaključano: na dodir kaže zašto, umesto da ćuti.
+                    SettingRow(
+                        title = stringResource(R.string.settings_add_traveller),
+                        muted = true,
+                        onClick = { message = travellersLockedText },
+                    ) { Pill(stringResource(R.string.settings_soon)) }
+                }
+            }
+
             item { SectionHeader(stringResource(R.string.settings_group_display)) }
             item {
                 ItemGroup {
@@ -274,19 +320,25 @@ fun SettingsScreen(
                 }
             }
 
-            if (message != null) {
-                item {
-                    Column(Modifier.padding(vertical = 16.dp)) {
-                        Text(
-                            text = message.orEmpty(),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = StowTheme.state.accent,
-                        )
-                    }
-                }
+            item { Column(Modifier.padding(bottom = 88.dp)) {} }
+        }
+        // Poruka lebdi pri dnu ekrana, ne na kraju liste: dodir na red pri vrhu inače
+        // ne bi video odgovor.
+        message?.let { text ->
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = StowTheme.state.onInk,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp)
+                        .clip(rs.lausevic.stow.ui.theme.StowShapes.card)
+                        .background(StowTheme.state.ink)
+                        .clickable { message = null }
+                        .padding(horizontal = 16.dp, vertical = 13.dp),
+                )
             }
-
-            item { Column(Modifier.padding(bottom = 24.dp)) {} }
         }
     }
 
@@ -303,6 +355,7 @@ private fun SettingRow(
     title: String,
     note: String? = null,
     onClick: (() -> Unit)? = null,
+    muted: Boolean = false,
     trailing: @Composable () -> Unit,
 ) {
     Row(
@@ -314,7 +367,11 @@ private fun SettingRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleSmall)
+            Text(
+                title,
+                style = MaterialTheme.typography.titleSmall,
+                color = if (muted) StowTheme.state.muted else MaterialTheme.colorScheme.onSurface,
+            )
             if (note != null) MicroLabel(note, Modifier.padding(top = 2.dp))
         }
         trailing()

@@ -19,14 +19,14 @@ import androidx.room.TypeConverters
     entities = [
         CatalogItemEntity::class,
         TravellerEntity::class,
-        TemplateEntity::class,
-        TemplateSectionEntity::class,
-        TemplateEntryEntity::class,
+        ActivityEntity::class,
+        DefaultEntryEntity::class,
+        TombstoneEntity::class,
         TripEntity::class,
         TripSectionEntity::class,
         TripItemEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -34,7 +34,7 @@ abstract class StowDatabase : RoomDatabase() {
 
     abstract fun catalogDao(): CatalogDao
     abstract fun travellerDao(): TravellerDao
-    abstract fun templateDao(): TemplateDao
+    abstract fun defaultsDao(): DefaultsDao
     abstract fun tripDao(): TripDao
 
     companion object {
@@ -91,6 +91,22 @@ abstract class StowDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * 3 → 4: podrazumevani sadržaj umesto šablona, aktivnosti kao redovi, kanta.
+         *
+         * Šabloni nikad nisu bili izmenljivi u aplikaciji (samo seed Hotel i Apartman), pa
+         * njihovim brisanjem ne nestaje ništa korisnikovo; njihov sadržaj seed 3 ponovo
+         * pravi kao grupe podrazumevanog sadržaja. `trip` se prepisuje bez kolone
+         * `sourceTemplateId` (SQLite ne briše kolonu sa stranim ključem); stranih ključeva
+         * u ovom trenutku nema (Room ih uključuje tek posle migracije), pa sekcije i
+         * stavke putovanja ostaju netaknute, a `foreign_key_check` posle migracije to proverava.
+         */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                MIGRATION_3_4_SQL.forEach(db::execSQL)
+            }
+        }
+
         fun build(context: Context): StowDatabase =
             Room.databaseBuilder(context.applicationContext, StowDatabase::class.java, NAME)
                 // Strani ključevi nisu ukras: TripItem.catalogItemId je SET_NULL, pa
@@ -98,7 +114,39 @@ abstract class StowDatabase : RoomDatabase() {
                 // Room sam uključuje `PRAGMA foreign_keys` čim neki entitet ima strani
                 // ključ, pa zaseban callback za to ne treba.
                 .setJournalMode(JournalMode.WRITE_AHEAD_LOGGING)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .build()
     }
 }
+
+private val MIGRATION_3_4_SQL = listOf(
+    "CREATE TABLE IF NOT EXISTS `activity` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `uuid` TEXT NOT NULL, " +
+        "`name` TEXT NOT NULL, `seedKey` TEXT, `userEdited` INTEGER NOT NULL, `sortOrder` INTEGER NOT NULL, " +
+        "`updatedAt` INTEGER NOT NULL)",
+    "CREATE UNIQUE INDEX IF NOT EXISTS `index_activity_uuid` ON `activity` (`uuid`)",
+    "CREATE TABLE IF NOT EXISTS `default_entry` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+        "`uuid` TEXT NOT NULL, `groupKey` TEXT NOT NULL, `activityId` INTEGER, `catalogItemId` INTEGER NOT NULL, " +
+        "`sortOrder` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, " +
+        "FOREIGN KEY(`catalogItemId`) REFERENCES `catalog_item`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , " +
+        "FOREIGN KEY(`activityId`) REFERENCES `activity`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+    "CREATE UNIQUE INDEX IF NOT EXISTS `index_default_entry_uuid` ON `default_entry` (`uuid`)",
+    "CREATE INDEX IF NOT EXISTS `index_default_entry_catalogItemId` ON `default_entry` (`catalogItemId`)",
+    "CREATE INDEX IF NOT EXISTS `index_default_entry_activityId` ON `default_entry` (`activityId`)",
+    "CREATE INDEX IF NOT EXISTS `index_default_entry_groupKey` ON `default_entry` (`groupKey`)",
+    "CREATE TABLE IF NOT EXISTS `tombstone` (`uuid` TEXT NOT NULL, `deletedAt` INTEGER NOT NULL, " +
+        "`updatedAt` INTEGER NOT NULL, PRIMARY KEY(`uuid`))",
+    "CREATE TABLE IF NOT EXISTS `trip_new` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `uuid` TEXT NOT NULL, " +
+        "`name` TEXT NOT NULL, `destination` TEXT, `startDate` INTEGER, `endDate` INTEGER, " +
+        "`accommodation` TEXT NOT NULL, `mode` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, `completedAt` INTEGER, " +
+        "`isArchived` INTEGER NOT NULL, `deletedAt` INTEGER, `updatedAt` INTEGER NOT NULL)",
+    "INSERT INTO `trip_new` (id, uuid, name, destination, startDate, endDate, accommodation, mode, createdAt, " +
+        "completedAt, isArchived, deletedAt, updatedAt) SELECT id, uuid, name, destination, startDate, endDate, " +
+        "accommodation, mode, createdAt, completedAt, isArchived, NULL, updatedAt FROM `trip`",
+    "DROP TABLE `trip`",
+    "ALTER TABLE `trip_new` RENAME TO `trip`",
+    "CREATE UNIQUE INDEX IF NOT EXISTS `index_trip_uuid` ON `trip` (`uuid`)",
+    "CREATE INDEX IF NOT EXISTS `index_trip_isArchived` ON `trip` (`isArchived`)",
+    "DROP TABLE IF EXISTS `template_entry`",
+    "DROP TABLE IF EXISTS `template_section`",
+    "DROP TABLE IF EXISTS `template`",
+)

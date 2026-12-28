@@ -12,11 +12,28 @@ import rs.lausevic.stow.data.model.PackStatus
 @Dao
 interface TripDao {
 
-    @Query("SELECT * FROM trip WHERE isArchived = 0 ORDER BY startDate IS NULL, startDate, createdAt DESC")
+    @Query(
+        """
+        SELECT * FROM trip WHERE isArchived = 0 AND deletedAt IS NULL
+        ORDER BY startDate IS NULL, startDate, createdAt DESC
+        """,
+    )
     fun observeActive(): Flow<List<TripEntity>>
 
-    @Query("SELECT * FROM trip ORDER BY startDate IS NULL, startDate DESC, createdAt DESC")
-    fun observeAll(): Flow<List<TripEntity>>
+    /** Arhiva: najskorije zatvoreno ili arhivirano prvo. */
+    @Query(
+        """
+        SELECT * FROM trip WHERE isArchived = 1 AND deletedAt IS NULL
+        ORDER BY COALESCE(completedAt, updatedAt) DESC
+        """,
+    )
+    fun observeArchived(): Flow<List<TripEntity>>
+
+    @Query("SELECT * FROM trip WHERE deletedAt IS NOT NULL ORDER BY deletedAt DESC")
+    fun observeTrash(): Flow<List<TripEntity>>
+
+    @Query("SELECT * FROM trip WHERE deletedAt IS NOT NULL AND deletedAt < :cutoff")
+    suspend fun trashedBefore(cutoff: Long): List<TripEntity>
 
     @Query("SELECT * FROM trip")
     suspend fun all(): List<TripEntity>
@@ -33,16 +50,16 @@ interface TripDao {
     /** Vidžet i prečice biraju "tekuće" putovanje: najbliže po datumu, pa najskorije. */
     @Query(
         """
-        SELECT * FROM trip WHERE isArchived = 0 AND completedAt IS NULL
+        SELECT * FROM trip WHERE isArchived = 0 AND completedAt IS NULL AND deletedAt IS NULL
         ORDER BY startDate IS NULL, startDate, createdAt DESC LIMIT 1
         """,
     )
     suspend fun current(): TripEntity?
 
-    @Query("SELECT COUNT(*) FROM trip WHERE isArchived = 0")
+    @Query("SELECT COUNT(*) FROM trip WHERE isArchived = 0 AND deletedAt IS NULL")
     fun observeActiveCount(): Flow<Int>
 
-    @Query("SELECT COUNT(*) FROM trip WHERE isArchived = 1")
+    @Query("SELECT COUNT(*) FROM trip WHERE isArchived = 1 AND deletedAt IS NULL")
     fun observeArchivedCount(): Flow<Int>
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
@@ -53,6 +70,9 @@ interface TripDao {
 
     @Query("UPDATE trip SET isArchived = :archived, updatedAt = :now WHERE id = :id")
     suspend fun setArchived(id: Long, archived: Boolean, now: Long = System.currentTimeMillis())
+
+    @Query("UPDATE trip SET deletedAt = :deletedAt, updatedAt = :now WHERE id = :id")
+    suspend fun setDeleted(id: Long, deletedAt: Long?, now: Long)
 
     @Query("UPDATE trip SET mode = :mode, updatedAt = :now WHERE id = :id")
     suspend fun setMode(id: Long, mode: String, now: Long = System.currentTimeMillis())
@@ -210,14 +230,14 @@ interface TripDao {
     )
     fun observeAllProgress(): Flow<List<TripProgressByTrip>>
 
-    /** Spisak za nabavku sa svih aktivnih putovanja, grupisan po sekciji — redosled obilaska radnji. */
+    /** Spisak za nabavku sa svih aktivnih putovanja (bez arhive i kante), grupisan po sekciji — redosled obilaska radnji. */
     @Query(
         """
         SELECT ti.*, ts.title AS sectionTitle, t.name AS tripName, t.id AS tripId
         FROM trip_item ti
         JOIN trip_section ts ON ts.id = ti.tripSectionId
         JOIN trip t ON t.id = ts.tripId
-        WHERE t.isArchived = 0 AND ti.packStatus = 'TO_BUY'
+        WHERE t.isArchived = 0 AND t.deletedAt IS NULL AND ti.packStatus = 'TO_BUY'
         ORDER BY ts.title COLLATE NOCASE, ti.title COLLATE NOCASE
         """,
     )

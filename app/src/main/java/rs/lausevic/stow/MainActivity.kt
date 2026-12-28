@@ -36,6 +36,8 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             container.seed.applyIfNeeded()
             container.seed.relocalise()
+            // Kanta se prazni sama: putovanja starija od 30 dana u njoj se brišu trajno.
+            container.trips.emptyExpiredTrash()
         }
 
         lifecycleScope.launch {

@@ -1,0 +1,65 @@
+# Rules: default contents, trip editing, calendar, trash
+
+One row per rule: situation, then what must happen. Every row has a test; the test name
+starts with the row id. A change to behaviour changes this table in the same commit.
+
+## Default contents (what the wizard puts on a new trip)
+
+Tests: `DefaultContentPropertyTest`, `SeedAndTransferTest`.
+
+| Id | Situation | Expected |
+|---|---|---|
+| D1 | Any new trip that is not an empty list | Every item in the **Always** group |
+| D2 | Accommodation chosen | Plus the items of that accommodation's group (hotel, apartment, camping, family) |
+| D3 | 5 nights or more / 14 nights or more | Plus the items of the "5+ nights" group / plus the "14+ nights" group as well. No dates: neither |
+| D4 | Activities chosen | Plus the items of each chosen activity, in the order activities are listed in Settings (not the order they were tapped) |
+| D4a | Seed 3 on a catalogue that had the old wizard | For every accommodation, 1–30 nights or none, and every subset of the six original activities, the list is item-for-item the one the old wizard made, with the same reason recorded on each item |
+| D5 | The same catalogue item in several groups | It appears once, credited to the first group in the order D1–D4 |
+| D6 | The same answers twice | The same list |
+| D7 | The wizard preview | Counts exactly the items that creating the trip adds; an archived catalogue item is in neither |
+| D8 | A custom activity | Adds what the user put in it; an item that is already in Always stays credited to Always |
+| D9 | 14 nights or more | Underwear and socks become a fixed 10 (washed, not packed) |
+| D10 | "Empty list" switched on | The trip is created with no items |
+| D11 | Seed runs again (app update) | Nothing is duplicated; a group the user changed or emptied is not refilled |
+
+Where an item goes on the trip (`TripLayout`, tests `L1`–`L4`):
+
+| Id | Situation | Expected |
+|---|---|---|
+| L1 | Catalogue section title matches a built-in section in either language | That section |
+| L2 | Catalogue section is the user's own | A section with that title |
+| L3 | No catalogue section | The item's seed section, else "Everything else" |
+| L4 | Section order | Built-in sections in seed order, then the user's in order of appearance, then "Everything else" |
+
+## Editing a trip
+
+Tests: `TripRulesPropertyTest` (`E1`–`E3`), `DatabaseTest`.
+
+| Id | Situation | Expected |
+|---|---|---|
+| E1 | Name or destination changed | Saved; nothing on the list changes |
+| E2 | Dates changed and some per-night quantities would change | Asked first: recalculate or keep. Only items with a per-night rule change; nothing is added or removed |
+| E3 | Recalculated twice for the same nights | The second pass changes nothing |
+
+## Calendar under the nights field
+
+Tests: `TripRulesPropertyTest` (`K1`–`K3`).
+
+| Id | Situation | Expected |
+|---|---|---|
+| K1 | A month is shown | Every day once, under its weekday, weeks start on Monday |
+| K2 | A start day is tapped with N nights | N + 1 days are marked: departure, the days between, return |
+| K3 | Nights field empty | No dates; the trip is saved without dates |
+
+## Archive and trash
+
+Tests: `TripRulesPropertyTest` (`T1`), `SeedAndTransferTest`, `DatabaseTest`.
+
+| Id | Situation | Expected |
+|---|---|---|
+| T1 | A trip in the trash | Shows days left, from 30 down to 1, never 0 |
+| T2 | 30 days in the trash | Deleted on the next app start |
+| T3 | Archived or in the trash | Not in the shopping list, not on the widget, not counted as active |
+| T4 | Moved to the trash | "Undo" for 5 seconds restores it |
+| T5 | Deleted forever | Only from the trash, after confirmation; leaves a record that goes into the backup |
+| T6 | Import | Never deletes. A trip deleted forever on the other phone goes to the trash here; a trip already deleted forever here is not brought back |

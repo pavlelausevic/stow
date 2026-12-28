@@ -76,7 +76,7 @@ interface CatalogDao {
     @Update
     suspend fun update(item: CatalogItemEntity)
 
-    /** Arhiviranje, nikad brisanje: putovanja i šabloni je referenciraju. */
+    /** Arhiviranje, nikad brisanje: putovanja i podrazumevani sadržaj je referenciraju. */
     @Query("UPDATE catalog_item SET isArchived = :archived, updatedAt = :now WHERE id = :id")
     suspend fun setArchived(id: Long, archived: Boolean, now: Long = System.currentTimeMillis())
 

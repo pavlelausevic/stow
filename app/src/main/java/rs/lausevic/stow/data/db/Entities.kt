@@ -18,11 +18,12 @@ import java.util.UUID
 /*
  * Tri sloja, i razlika među njima je glavna arhitektonska ideja aplikacije:
  *
- *   KATALOG   — stvari koje posedujem. Jedini izvor istine za naziv, podrazumevanu
- *               torbu, količinu i fotografiju.
- *   ŠABLONI   — nacrti koji POKAZUJU na katalog. Živa veza: izmena kataloga menja šablon.
- *   PUTOVANJA — SNIMCI. Duboko kopirani i denormalizovani pri kreiranju, pa izmena
- *               kataloga ili šablona ne dira putovanje koje već postoji.
+ *   KATALOG      — stvari koje posedujem. Jedini izvor istine za naziv, podrazumevanu
+ *                  torbu, količinu i fotografiju.
+ *   PODRAZUMEVANO — grupe (uvek, smeštaj, dužina, aktivnost) koje POKAZUJU na katalog.
+ *                  Živa veza: izmena kataloga se vidi u grupi.
+ *   PUTOVANJA    — SNIMCI. Duboko kopirani i denormalizovani pri kreiranju, pa izmena
+ *                  kataloga ili podrazumevanog sadržaja ne dira putovanje koje postoji.
  *
  * Svaki red nosi `uuid` i `updatedAt`. Bez stabilnog identiteta reda aditivni uvoz ne
  * postoji — auto-increment `id` je lokalan i posle uvoza znači nešto drugo. Poklapanje
@@ -80,7 +81,7 @@ data class CatalogItemEntity(
 /**
  * Ključ koji stavka putovanja sme da ponese iz kataloga: samo dok je naziv seed-ov.
  * Izmenjena stavka nosi korisnikov naziv, pa ga promena jezika ne sme prepisati.
- * Jedino mesto ovog pravila: katalog, šablon i čarobnjak ga svi zovu.
+ * Jedino mesto ovog pravila: katalog i čarobnjak ga oba zovu.
  */
 fun translatableSeedKey(seedKey: String?, userEdited: Boolean): String? =
     seedKey.takeUnless { userEdited }
@@ -101,72 +102,73 @@ data class TravellerEntity(
     val updatedAt: Long = System.currentTimeMillis(),
 )
 
-@Entity(tableName = "template", indices = [Index("uuid", unique = true)])
-data class TemplateEntity(
+/**
+ * Aktivnost iz čarobnjaka (plaža, skijanje, ...). Ranije enum; sada red, jer korisnik
+ * dodaje svoje i preimenuje postojeće. Seed aktivnost nosi `seedKey`: dok je
+ * neizmenjena, naziv prati jezik aplikacije.
+ */
+@Entity(tableName = "activity", indices = [Index("uuid", unique = true)])
+data class ActivityEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val uuid: String = newUuid(),
     val name: String,
-    val description: String? = null,
     val seedKey: String? = null,
-    val isBuiltIn: Boolean = false,
+    val userEdited: Boolean = false,
     val sortOrder: Int = 0,
     val updatedAt: Long = System.currentTimeMillis(),
 )
 
+/**
+ * Jedna stavka kataloga u jednoj grupi podrazumevanog sadržaja: "uvek", smeštaj,
+ * dužina ili aktivnost. Ovo je JEDINI izvor onoga što čarobnjak stavlja na novo
+ * putovanje (ranije: zakucana pravila plus šabloni).
+ *
+ * Grupa je `groupKey` (vidi [rs.lausevic.stow.domain.DefaultGroup]); za aktivnost je
+ * `groupKey = "activity"` i `activityId` pokazuje na nju, pa preimenovanje ili novi
+ * UUID aktivnosti posle uvoza ne kidaju vezu.
+ */
 @Entity(
-    tableName = "template_section",
+    tableName = "default_entry",
     foreignKeys = [
-        ForeignKey(
-            entity = TemplateEntity::class,
-            parentColumns = ["id"],
-            childColumns = ["templateId"],
-            onDelete = ForeignKey.CASCADE,
-        ),
-    ],
-    indices = [Index("uuid", unique = true), Index("templateId")],
-)
-data class TemplateSectionEntity(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val uuid: String = newUuid(),
-    val templateId: Long,
-    val title: String,
-    val seedKey: String? = null,
-    val phase: SectionPhase = SectionPhase.PACKING,
-    val sortOrder: Int = 0,
-    val updatedAt: Long = System.currentTimeMillis(),
-)
-
-@Entity(
-    tableName = "template_entry",
-    foreignKeys = [
-        ForeignKey(
-            entity = TemplateSectionEntity::class,
-            parentColumns = ["id"],
-            childColumns = ["sectionId"],
-            onDelete = ForeignKey.CASCADE,
-        ),
         ForeignKey(
             entity = CatalogItemEntity::class,
             parentColumns = ["id"],
             childColumns = ["catalogItemId"],
             onDelete = ForeignKey.CASCADE,
         ),
+        ForeignKey(
+            entity = ActivityEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["activityId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
     ],
-    indices = [Index("uuid", unique = true), Index("sectionId"), Index("catalogItemId")],
+    indices = [
+        Index("uuid", unique = true),
+        Index("catalogItemId"),
+        Index("activityId"),
+        Index("groupKey"),
+    ],
 )
-data class TemplateEntryEntity(
+data class DefaultEntryEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val uuid: String = newUuid(),
-    val sectionId: Long,
+    val groupKey: String,
+    val activityId: Long? = null,
     val catalogItemId: Long,
-    val ruleTypeOverride: RuleType? = null,
-    val rulePerOverride: Int? = null,
-    val rulePlusOverride: Int? = null,
-    val ruleCapOverride: Int? = null,
-    val bagOverride: Bag? = null,
-    val note: String? = null,
     val sortOrder: Int = 0,
     val updatedAt: Long = System.currentTimeMillis(),
+)
+
+/**
+ * Trag trajno obrisanog putovanja. Bez njega bi sledeći uvoz starije kopije vratio
+ * putovanje koje je korisnik izbacio iz kante. Putuje u izvozu.
+ */
+@Entity(tableName = "tombstone")
+data class TombstoneEntity(
+    @PrimaryKey val uuid: String,
+    val deletedAt: Long,
+    val updatedAt: Long = deletedAt,
 )
 
 @Entity(tableName = "trip", indices = [Index("uuid", unique = true), Index("isArchived")])
@@ -179,7 +181,6 @@ data class TripEntity(
     val startDate: Long? = null,
     val endDate: Long? = null,
     val accommodation: Accommodation = Accommodation.HOTEL,
-    val sourceTemplateId: Long? = null,
     val mode: TripMode = TripMode.PACKING,
     val createdAt: Long = System.currentTimeMillis(),
     /**
@@ -188,8 +189,16 @@ data class TripEntity(
      */
     val completedAt: Long? = null,
     val isArchived: Boolean = false,
+    /**
+     * U kanti od ovog trenutka. Putovanje u kanti ne vidi se nigde osim u kanti (ni u
+     * nabavci ni u vidžetu) i samo se trajno briše posle [TRASH_DAYS] dana.
+     */
+    val deletedAt: Long? = null,
     val updatedAt: Long = System.currentTimeMillis(),
 )
+
+/** Koliko dana putovanje stoji u kanti pre nego što se samo obriše. */
+const val TRASH_DAYS = 30
 
 @Entity(
     tableName = "trip_section",
@@ -209,7 +218,7 @@ data class TripSectionEntity(
     val tripId: Long,
     val title: String,
     /**
-     * Ključ u seed JSON-u, prepisan sa šablonske sekcije. Dok postoji, naslov prati jezik
+     * Ključ u seed JSON-u, prepisan sa seed sekcije. Dok postoji, naslov prati jezik
      * aplikacije; sekcija koju je korisnik napravio ga nema i ostaje kako ju je nazvao.
      */
     val seedKey: String? = null,

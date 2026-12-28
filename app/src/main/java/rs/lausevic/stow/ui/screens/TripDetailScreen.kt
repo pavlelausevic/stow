@@ -41,6 +41,9 @@ import rs.lausevic.stow.data.repo.TripRepository
 import rs.lausevic.stow.domain.ReturnList
 import rs.lausevic.stow.domain.TextMatching
 import rs.lausevic.stow.ui.components.ButtonStyle
+import rs.lausevic.stow.ui.components.Choice
+import rs.lausevic.stow.ui.components.ChoiceDialog
+import androidx.compose.ui.res.pluralStringResource
 import rs.lausevic.stow.ui.components.EmptyState
 import rs.lausevic.stow.ui.components.FilterRow
 import rs.lausevic.stow.ui.components.IconAction
@@ -59,6 +62,8 @@ fun TripDetailScreen(
     settings: Settings,
     onBack: () -> Unit,
     onFinish: () -> Unit,
+    onTrashed: (Long) -> Unit,
+    onOpenTrip: (Long) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     // Flow se pravi jednom po putovanju, ne pri svakoj rekompoziciji (svaki novi Flow je
@@ -76,7 +81,11 @@ fun TripDetailScreen(
     var filter by rememberSaveable { mutableStateOf(ItemFilter.ALL) }
     var explaining by remember { mutableStateOf<TripItemEntity?>(null) }
     var exporting by rememberSaveable { mutableStateOf(false) }
-    var viewOptions by rememberSaveable { mutableStateOf(false) }
+    var options by rememberSaveable { mutableStateOf(false) }
+    var editing by rememberSaveable { mutableStateOf(false) }
+    var copying by rememberSaveable { mutableStateOf(false) }
+    var pendingEdit by remember { mutableStateOf<Pair<TripForm, Int>?>(null) }
+    val activities by remember { container.defaults.observeActivities() }.collectAsState(initial = emptyList())
     var searching by rememberSaveable { mutableStateOf(false) }
     var adding by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
@@ -143,6 +152,7 @@ fun TripDetailScreen(
                     onToggleMode = {
                         scope.launch { container.trips.setMode(tripId, TripMode.PACKING) }
                     },
+                    onMore = { options = true },
                 )
             } else {
                 StowTopBar(
@@ -226,7 +236,7 @@ fun TripDetailScreen(
                         IconAction(
                             icon = StowIcons.More,
                             description = stringResource(R.string.trip_view_options),
-                            onClick = { viewOptions = true },
+                            onClick = { options = true },
                             bordered = false,
                         )
                     }
@@ -371,7 +381,7 @@ fun TripDetailScreen(
     }
 
     explaining?.let { item ->
-        WhyIsThisHereSheet(item = item, onDismiss = { explaining = null })
+        WhyIsThisHereSheet(item = item, activities = activities, onDismiss = { explaining = null })
     }
 
 
@@ -385,11 +395,102 @@ fun TripDetailScreen(
             onDismiss = { adding = false },
         )
     }
-    if (viewOptions) {
-        ViewOptionsSheet(
-            grouping = grouping,
+    val archivedText = stringResource(R.string.trip_archived_done)
+    val unarchivedText = stringResource(R.string.trip_unarchived_done)
+    if (options) {
+        TripOptionsSheet(
+            grouping = if (returning) null else grouping,
             onGrouping = { grouping = it },
-            onDismiss = { viewOptions = false },
+            actions = buildList {
+                add(TripAction(stringResource(R.string.trip_edit)) { options = false; editing = true })
+                add(TripAction(stringResource(R.string.trip_copy)) { options = false; copying = true })
+                if (current.isArchived) {
+                    add(
+                        TripAction(stringResource(R.string.trip_unarchive)) {
+                            options = false
+                            scope.launch { container.trips.setArchived(tripId, false) }
+                            message = unarchivedText
+                        },
+                    )
+                } else {
+                    add(
+                        TripAction(stringResource(R.string.trip_archive)) {
+                            options = false
+                            scope.launch { container.trips.setArchived(tripId, true) }
+                            message = archivedText
+                        },
+                    )
+                }
+                add(
+                    TripAction(stringResource(R.string.trip_trash)) {
+                        options = false
+                        scope.launch {
+                            container.trips.moveToTrash(tripId)
+                            onTrashed(tripId)
+                        }
+                    },
+                )
+            },
+            onDismiss = { options = false },
+        )
+    }
+
+    if (editing) {
+        TripFormSheet(
+            trip = current,
+            copy = false,
+            onSave = { form ->
+                editing = false
+                scope.launch {
+                    val changes = container.trips.recalculationFor(tripId, form.startDate, form.endDate)
+                    if (changes.isEmpty()) {
+                        container.trips.editTrip(
+                            tripId, form.name, form.destination, form.startDate, form.endDate, recalculate = false,
+                        )
+                    } else {
+                        pendingEdit = form to changes.size
+                    }
+                }
+            },
+            onDismiss = { editing = false },
+        )
+    }
+
+    pendingEdit?.let { (form, count) ->
+        fun finish(recalculate: Boolean) {
+            pendingEdit = null
+            scope.launch {
+                container.trips.editTrip(
+                    tripId, form.name, form.destination, form.startDate, form.endDate, recalculate,
+                )
+            }
+        }
+        ChoiceDialog(
+            title = stringResource(R.string.recalc_title),
+            body = pluralStringResource(R.plurals.recalc_body, count, count),
+            choices = listOf(
+                Choice(stringResource(R.string.recalc_yes), ButtonStyle.INK) { finish(true) },
+                Choice(stringResource(R.string.recalc_no), ButtonStyle.GHOST) { finish(false) },
+            ),
+            // Izmena je već potvrđena; ostaje samo izbor za količine, pa dodir van ne odlučuje.
+            onDismiss = {},
+        )
+    }
+
+    if (copying) {
+        TripFormSheet(
+            trip = current,
+            copy = true,
+            onSave = { form ->
+                copying = false
+                scope.launch {
+                    val id = container.trips.createFromTrip(
+                        tripId, form.name, form.destination, form.startDate, form.endDate,
+                    )
+                    onOpenTrip(id)
+                }
+            },
+            onDismiss = { copying = false },
         )
     }
 

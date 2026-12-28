@@ -22,7 +22,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,6 +41,8 @@ import rs.lausevic.stow.ui.theme.StowShapes
  * - Dodir na zatamnjenje zatvara list; dodir na prazan deo SAMOG lista ne prolazi do
  *   zatamnjenja (ranije je zatvarao list usred unosa).
  * - "Nazad" prvo zatvara list, tek onda ekran.
+ * - Izmenjen unos ([dirty]) se nikad ne odbacuje tiho: zatvaranje pita Sačuvaj /
+ *   Odbaci / Nastavi, isto za Nazad i za dodir van lista.
  *
  * @param imeAware list prati tastaturu (listovi sa poljem za unos)
  * @param scrollable sadržaj se skroluje kad je viši od ekrana
@@ -48,9 +53,20 @@ fun StowSheet(
     imeAware: Boolean = false,
     scrollable: Boolean = false,
     spacing: Dp = 12.dp,
+    dirty: Boolean = false,
+    onSave: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    BackHandler(onBack = onDismiss)
+    var asking by remember { mutableStateOf(false) }
+    val requestClose = { if (dirty) asking = true else onDismiss() }
+    BackHandler(onBack = requestClose)
+    if (asking) {
+        UnsavedChangesDialog(
+            onSave = onSave?.let { save -> { asking = false; save() } },
+            onDiscard = { asking = false; onDismiss() },
+            onKeepEditing = { asking = false },
+        )
+    }
     val insets = if (imeAware) WindowInsets.ime.union(WindowInsets.navigationBars) else WindowInsets.navigationBars
     Box(
         Modifier
@@ -59,7 +75,7 @@ fun StowSheet(
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
-                onClick = onDismiss,
+                onClick = requestClose,
             ),
         contentAlignment = Alignment.BottomCenter,
     ) {

@@ -22,7 +22,7 @@ enum class TripMode { PACKING, RETURNING }
 
 enum class Accommodation { HOTEL, APARTMENT, CAMPING, FAMILY }
 
-enum class TripActivity { BEACH, HIKING, BUSINESS, DRIVING, GYM, FORMAL }
+
 
 enum class GroupBy { SECTION, BAG, TRAVELLER }
 

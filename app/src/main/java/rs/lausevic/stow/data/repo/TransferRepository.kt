@@ -7,8 +7,10 @@ import kotlinx.serialization.json.Json
 import rs.lausevic.stow.data.db.CatalogDao
 import rs.lausevic.stow.data.db.CatalogItemEntity
 import rs.lausevic.stow.data.db.StowDatabase
-import rs.lausevic.stow.data.db.TemplateDao
-import rs.lausevic.stow.data.db.TemplateEntity
+import rs.lausevic.stow.data.db.ActivityEntity
+import rs.lausevic.stow.data.db.DefaultEntryEntity
+import rs.lausevic.stow.data.db.DefaultsDao
+import rs.lausevic.stow.data.db.TombstoneEntity
 import rs.lausevic.stow.data.db.TravellerDao
 import rs.lausevic.stow.data.db.TravellerEntity
 import rs.lausevic.stow.data.db.TripDao
@@ -20,14 +22,18 @@ import rs.lausevic.stow.domain.TextMatching
  * pa mora da radi pouzdano — i zato se testira povratnim putem (izvoz → uvoz → izvoz).
  *
  * Uvoz je aditivan i **nikad ne briše**. Poklapanje ide prvo po UUID-u, pa po prirodnom
- * ključu (katalog, putnici, šabloni: `seedKey`, pa naziv; sekcija šablona isto unutar
- * svog šablona; stavka šablona po sekciji i stavci kataloga); ako se red poklopi po ključu a UUID-i se razlikuju, lokalni red PREUZIMA UUID
- * iz kopije i od tog trenutka su isti red zauvek. Sve u jednoj transakciji.
+ * ključu (katalog, putnici, aktivnosti: `seedKey`, pa naziv; stavka podrazumevanog
+ * sadržaja po grupi, aktivnosti i stavci kataloga); ako se red poklopi po ključu a UUID-i
+ * se razlikuju, lokalni red PREUZIMA UUID iz kopije i od tog trenutka su isti red zauvek.
+ * Sve u jednoj transakciji.
+ *
+ * Trajno obrisano putovanje ostavlja trag (UUID): uvoz ga ne vraća. Trag iz kopije
+ * lokalno putovanje ne briše, nego ga premesti u kantu, odakle se može vratiti.
  */
 class TransferRepository(
     private val catalogDao: CatalogDao,
     private val travellerDao: TravellerDao,
-    private val templateDao: TemplateDao,
+    private val defaultsDao: DefaultsDao,
     private val tripDao: TripDao,
     private val database: StowDatabase,
 ) {
@@ -48,17 +54,16 @@ class TransferRepository(
         // svoj upit i izvoz kataloga od dvesta stavki bi postao kvadratan.
         val catalog = catalogDao.all()
         val travellers = travellerDao.all()
-        val templates = templateDao.all()
-        val templateSections = templateDao.allSections()
-        val templateEntries = templateDao.allEntries()
+        val activities = defaultsDao.activities()
+        val defaultEntries = defaultsDao.entries()
+        val tombstones = defaultsDao.tombstones()
         val trips = tripDao.all()
         val tripSections = tripDao.allSections()
         val tripItems = tripDao.allItems()
 
         val catalogUuid = catalog.associate { it.id to it.uuid }
         val travellerUuid = travellers.associate { it.id to it.uuid }
-        val templateUuid = templates.associate { it.id to it.uuid }
-        val templateSectionUuid = templateSections.associate { it.id to it.uuid }
+        val activityUuid = activities.associate { it.id to it.uuid }
         val tripUuid = trips.associate { it.id to it.uuid }
         val tripSectionUuid = tripSections.associate { it.id to it.uuid }
 
@@ -67,33 +72,18 @@ class TransferRepository(
             exportedAt = System.currentTimeMillis(),
             catalog = catalog.map(CatalogItemEntity::toDto),
             travellers = travellers.map(TravellerEntity::toDto),
-            templates = templates.map(TemplateEntity::toDto),
-            templateSections = templateSections.map { section ->
-                TemplateSectionDto(
-                    uuid = section.uuid,
-                    templateUuid = templateUuid[section.templateId].orEmpty(),
-                    title = section.title,
-                    seedKey = section.seedKey,
-                    phase = section.phase.name,
-                    sortOrder = section.sortOrder,
-                    updatedAt = section.updatedAt,
-                )
-            },
-            templateEntries = templateEntries.map { entry ->
-                TemplateEntryDto(
+            activities = activities.map(ActivityEntity::toDto),
+            defaultEntries = defaultEntries.mapNotNull { entry ->
+                DefaultEntryDto(
                     uuid = entry.uuid,
-                    sectionUuid = templateSectionUuid[entry.sectionId].orEmpty(),
-                    catalogUuid = catalogUuid[entry.catalogItemId].orEmpty(),
-                    bagOverride = entry.bagOverride?.name,
-                    ruleTypeOverride = entry.ruleTypeOverride?.name,
-                    rulePerOverride = entry.rulePerOverride,
-                    rulePlusOverride = entry.rulePlusOverride,
-                    ruleCapOverride = entry.ruleCapOverride,
-                    note = entry.note,
+                    groupKey = entry.groupKey,
+                    activityUuid = entry.activityId?.let { activityUuid[it] ?: return@mapNotNull null },
+                    catalogUuid = catalogUuid[entry.catalogItemId] ?: return@mapNotNull null,
                     sortOrder = entry.sortOrder,
                     updatedAt = entry.updatedAt,
                 )
             },
+            tombstones = tombstones.map(TombstoneEntity::toDto),
             trips = trips.map(TripEntity::toDto),
             tripSections = tripSections.map { section ->
                 TripSectionDto(
@@ -211,56 +201,63 @@ class TransferRepository(
                 }
             }
 
-            // Šabloni: UUID, pa seed ključ, pa naziv — isto kao katalog. Samo po UUID-u bi
-            // svaki uvoz na drugom telefonu dodao još jedan Hotel i Apartman, sa svim
-            // sekcijama i stavkama, i oni bi rasli u svakom sledećem izvozu.
-            val templateByUuid = mutableMapOf<String, Long>()
-            val localTemplates = templateDao.all()
-            backup.templates.forEach { dto ->
-                val existing = templateDao.byUuid(dto.uuid)
-                    ?: dto.seedKey?.let { key -> localTemplates.firstOrNull { it.seedKey == key } }
-                    ?: localTemplates.firstOrNull { it.seedKey == null && it.name == dto.name }
+            // Aktivnosti: UUID, pa seed ključ, pa naziv među sopstvenim — isto kao katalog.
+            val activityByUuid = mutableMapOf<String, Long>()
+            backup.activities.forEach { dto ->
+                val local = defaultsDao.activities()
+                val existing = defaultsDao.activityByUuid(dto.uuid)
+                    ?: dto.seedKey?.let { defaultsDao.activityBySeedKey(it) }
+                    ?: local.firstOrNull {
+                        it.seedKey == null && TextMatching.normalize(it.name) == TextMatching.normalize(dto.name)
+                    }
                 if (existing == null) {
-                    templateByUuid[dto.uuid] = templateDao.insert(dto.toEntity())
+                    activityByUuid[dto.uuid] = defaultsDao.insertActivity(dto.toEntity())
                     added++
                 } else {
-                    if (existing.uuid != dto.uuid) templateDao.update(existing.copy(uuid = dto.uuid))
-                    templateByUuid[dto.uuid] = existing.id
+                    val newer = dto.updatedAt >= existing.updatedAt
+                    val merged = if (newer) dto.toEntity() else existing
+                    defaultsDao.updateActivity(
+                        merged.copy(id = existing.id, uuid = dto.uuid, seedKey = existing.seedKey ?: dto.seedKey),
+                    )
+                    if (newer) updated++
+                    activityByUuid[dto.uuid] = existing.id
                 }
             }
 
-            val templateSectionByUuid = mutableMapOf<String, Long>()
-            backup.templateSections.forEach { dto ->
-                val templateId = templateByUuid[dto.templateUuid] ?: return@forEach
-                val siblings = templateDao.sections(templateId)
-                val existing = templateDao.sectionByUuid(dto.uuid)
-                    ?: dto.seedKey?.let { key -> siblings.firstOrNull { it.seedKey == key } }
-                    ?: siblings.firstOrNull { it.seedKey == null && it.title == dto.title }
-                if (existing == null) {
-                    templateSectionByUuid[dto.uuid] =
-                        templateDao.insertSection(dto.toEntity(templateId))
-                    added++
-                } else {
-                    if (existing.uuid != dto.uuid) templateDao.updateSection(existing.copy(uuid = dto.uuid))
-                    templateSectionByUuid[dto.uuid] = existing.id
-                }
-            }
-
-            backup.templateEntries.forEach { dto ->
-                val sectionId = templateSectionByUuid[dto.sectionUuid] ?: return@forEach
+            // Stavke grupa: UUID, pa ista stavka kataloga u istoj grupi. Samo dodaje.
+            val localEntries = defaultsDao.entries().toMutableList()
+            backup.defaultEntries.forEach { dto ->
                 val catalogId = catalogByUuid[dto.catalogUuid] ?: return@forEach
-                val existing = templateDao.entryByUuid(dto.uuid)
-                    ?: templateDao.entries(sectionId).firstOrNull { it.catalogItemId == catalogId }
+                val activityId = dto.activityUuid?.let { activityByUuid[it] ?: return@forEach }
+                val existing = defaultsDao.entryByUuid(dto.uuid)
+                    ?: localEntries.firstOrNull {
+                        it.groupKey == dto.groupKey && it.activityId == activityId && it.catalogItemId == catalogId
+                    }
                 if (existing == null) {
-                    templateDao.insertEntry(dto.toEntity(sectionId, catalogId))
+                    val entry = DefaultEntryEntity(
+                        uuid = dto.uuid,
+                        groupKey = dto.groupKey,
+                        activityId = activityId,
+                        catalogItemId = catalogId,
+                        sortOrder = dto.sortOrder,
+                        updatedAt = dto.updatedAt,
+                    )
+                    localEntries += entry.copy(id = defaultsDao.insertEntry(entry))
                     added++
                 } else if (existing.uuid != dto.uuid) {
-                    templateDao.updateEntry(existing.copy(uuid = dto.uuid))
+                    defaultsDao.updateEntry(existing.copy(uuid = dto.uuid))
                 }
             }
+
+            // Tragovi obrisanih: lokalni i iz kopije. Takvo putovanje se ne uvozi.
+            backup.tombstones.forEach {
+                defaultsDao.insertTombstone(TombstoneEntity(uuid = it.uuid, deletedAt = it.deletedAt))
+            }
+            val buried = defaultsDao.tombstones().map { it.uuid }.toSet()
 
             val tripByUuid = mutableMapOf<String, Long>()
             backup.trips.forEach { dto ->
+                if (dto.uuid in buried) return@forEach
                 val existing = tripDao.byUuid(dto.uuid)
                 if (existing == null) {
                     tripByUuid[dto.uuid] = tripDao.insert(dto.toEntity())
@@ -271,6 +268,17 @@ class TransferRepository(
                         updated++
                     }
                     tripByUuid[dto.uuid] = existing.id
+                }
+            }
+
+            // Kopija kaže da je putovanje trajno obrisano, a ovde još postoji: ne briše se,
+            // nego ide u kantu — osim ako je ovde menjano posle tog brisanja.
+            backup.tombstones.forEach { tombstone ->
+                val local = tripDao.byUuid(tombstone.uuid) ?: return@forEach
+                if (local.deletedAt == null && tombstone.deletedAt >= local.updatedAt) {
+                    val now = System.currentTimeMillis()
+                    tripDao.setDeleted(local.id, now, now)
+                    updated++
                 }
             }
 
@@ -328,7 +336,8 @@ class TransferRepository(
         if (a == null) b else if (b == null) a else maxOf(a, b)
 
     companion object {
-        const val SCHEMA_VERSION = 1
+        /** 2: aktivnosti, podrazumevani sadržaj, kanta i tragovi brisanja; šabloni ispali. */
+        const val SCHEMA_VERSION = 2
         const val MAGIC = "stow-backup"
     }
 }
@@ -340,9 +349,9 @@ data class Backup(
     val exportedAt: Long,
     val catalog: List<CatalogDto> = emptyList(),
     val travellers: List<TravellerDto> = emptyList(),
-    val templates: List<TemplateDto> = emptyList(),
-    val templateSections: List<TemplateSectionDto> = emptyList(),
-    val templateEntries: List<TemplateEntryDto> = emptyList(),
+    val activities: List<ActivityDto> = emptyList(),
+    val defaultEntries: List<DefaultEntryDto> = emptyList(),
+    val tombstones: List<TombstoneDto> = emptyList(),
     val trips: List<TripDto> = emptyList(),
     val tripSections: List<TripSectionDto> = emptyList(),
     val tripItems: List<TripItemDto> = emptyList(),

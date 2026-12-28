@@ -40,7 +40,7 @@ class MigrationTest {
         }
 
         val db = helper.runMigrationsAndValidate(
-            DB, 3, true, StowDatabase.MIGRATION_1_2, StowDatabase.MIGRATION_2_3,
+            DB, 4, true, StowDatabase.MIGRATION_1_2, StowDatabase.MIGRATION_2_3, StowDatabase.MIGRATION_3_4,
         )
 
         db.query("SELECT name, timesUsed, seedKey, userEdited FROM catalog_item").use { c ->
@@ -54,6 +54,62 @@ class MigrationTest {
             c.moveToFirst()
             assertEquals("Ja", c.getString(0))
             assertEquals(true, c.isNull(1))
+        }
+    }
+
+    @Test
+    fun `version 3 trips keep their sections and items and the templates go away`() {
+        helper.createDatabase(DB, 3).apply {
+            execSQL(
+                """
+                INSERT INTO catalog_item (id, uuid, name, normalizedName, kind, defaultBag, ruleType,
+                    timesUsed, timesLeftBehind, seedKey, isArchived, userEdited, updatedAt)
+                VALUES (1, 'c1', 'Pasoš', 'pasos', 'ITEM', 'PERSONAL', 'FIXED', 3, 0, 'passport', 0, 0, 1)
+                """.trimIndent(),
+            )
+            execSQL(
+                "INSERT INTO template (id, uuid, name, seedKey, isBuiltIn, sortOrder, updatedAt) " +
+                    "VALUES (1, 'tp1', 'Hotel', 'hotel', 1, 0, 1)",
+            )
+            execSQL(
+                """
+                INSERT INTO trip (id, uuid, name, destination, startDate, endDate, accommodation, mode,
+                    sourceTemplateId, isArchived, completedAt, createdAt, updatedAt)
+                VALUES (1, 'tr1', 'Split', 'Split', 20000, 20007, 'APARTMENT', 'PACKING', 1, 0, NULL, 1, 1)
+                """.trimIndent(),
+            )
+            execSQL(
+                "INSERT INTO trip_section (id, uuid, tripId, title, phase, sortOrder, updatedAt) " +
+                    "VALUES (1, 's1', 1, 'Dokumenta', 'PACKING', 0, 1)",
+            )
+            execSQL(
+                """
+                INSERT INTO trip_item (id, uuid, tripSectionId, catalogItemId, title, kind, ruleType, bag,
+                    packStatus, isReturned, sortOrder, updatedAt)
+                VALUES (1, 'i1', 1, 1, 'Pasoš', 'ITEM', 'FIXED', 'PERSONAL', 'PACKED', 0, 0, 1)
+                """.trimIndent(),
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(DB, 4, true, StowDatabase.MIGRATION_3_4)
+
+        db.query("SELECT name, startDate, deletedAt FROM trip").use { c ->
+            c.moveToFirst()
+            assertEquals("Split", c.getString(0))
+            assertEquals(20000L, c.getLong(1))
+            assertEquals("novo putovanje nije u kanti", true, c.isNull(2))
+        }
+        db.query("SELECT i.title, i.packStatus FROM trip_item i JOIN trip_section s ON s.id = i.tripSectionId").use { c ->
+            c.moveToFirst()
+            assertEquals("stavka i njeno stanje prežive", "Pasoš", c.getString(0))
+            assertEquals("PACKED", c.getString(1))
+        }
+        db.query("PRAGMA foreign_key_check").use { c ->
+            assertEquals("nijedna strana veza ne pokazuje u prazno", 0, c.count)
+        }
+        db.query("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'template%'").use { c ->
+            assertEquals("šabloni su uklonjeni", 0, c.count)
         }
     }
 

@@ -20,11 +20,11 @@
     <string name="trips_empty_title">Nijedno putovanje</string>
     <string name="trips_empty_body">Katalog je već pun — %1$d stavki i %2$d zadataka ušlo je pri prvom pokretanju. Fali samo odredište i broj noći.</string>
     <string name="trips_empty_action">Napravi putovanje</string>
-    <string name="trips_empty_secondary">ili pogledaj katalog</string>
+    <string name="trips_empty_secondary">Ili pogledaj katalog</string>
     <string name="trips_progress">%1$d/%2$d spakovano</string>
     <string name="trips_to_buy_count">%1$d za nabavku</string>
-    <string name="trips_created_recently">napravljeno nedavno</string>
-    <string name="trips_archived">arhivirano</string>
+    <string name="trips_created_recently">Napravljeno nedavno</string>
+    <string name="trips_archived">Arhivirano</string>
     <string name="trips_left_behind_count">%1$d ostavljeno</string>
 
     <!-- Putovanje -->
@@ -57,7 +57,7 @@
     <string name="trip_add_item">Dodaj stavku</string>
     <string name="trip_search_hint">Pretraži ovo putovanje</string>
     <string name="trip_empty_title">Lista je prazna</string>
-    <string name="trip_empty_body">Prazno putovanje je sasvim dobra polazna tačka. Dodaj sekciju ili povuci stavke iz kataloga.</string>
+    <string name="trip_empty_body">Prazno putovanje je dobar početak. Dodaj stavke jednu po jednu; ono što ukucaš može i u katalog.</string>
     <string name="trip_filter_empty_title">Nema pogodaka</string>
     <string name="trip_filter_empty_body">Nijedna stavka na ovom putovanju trenutno nije u tom stanju.</string>
     <string name="trip_search_empty_body">Ništa na ovom putovanju se tako ne zove. Dijakritika nije bitna.</string>
@@ -81,12 +81,6 @@
     <string name="accommodation_family">Kod rodbine</string>
 
     <!-- Aktivnosti -->
-    <string name="activity_beach">Plaža</string>
-    <string name="activity_hiking">Planinarenje</string>
-    <string name="activity_business">Poslovno</string>
-    <string name="activity_driving">Vožnja</string>
-    <string name="activity_gym">Teretana</string>
-    <string name="activity_formal">Svečana večera</string>
 
     <!-- Čarobnjak -->
     <string name="wizard_title">Novo putovanje</string>
@@ -97,31 +91,20 @@
     <string name="wizard_nights">Noći</string>
     <string name="wizard_activities">Aktivnosti</string>
     <string name="wizard_no_dates">Još bez datuma</string>
-    <string name="wizard_rules_preview">Pravila koja će se primeniti</string>
+    <string name="wizard_rules_preview">Šta ide na listu</string>
     <string name="wizard_back">Nazad</string>
     <string name="wizard_next">Dalje</string>
     <string name="wizard_compose">Sastavi listu</string>
 
     <!-- Zašto je ovo ovde -->
     <string name="why_title">Zašto je ovo ovde?</string>
-    <string name="why_body">%1$s nije bilo u šablonu. Dodalo ga je jedno pravilo.</string>
-    <string name="why_rule">Pravilo</string>
+    <string name="why_body">„%1$s” je došlo iz podrazumevanog sadržaja.</string>
     <string name="why_manual">Ovu stavku si dodao sam, pa nema pravila iza nje.</string>
-    <string name="why_template">Stavka je došla iz šablona od kog si krenuo.</string>
 
     <!-- Objašnjenja pravila -->
-    <string name="rule_accommodation_apartment">U apartmanu se kuva, pa sa sobom idu kuhinja i održavanje.</string>
-    <string name="rule_accommodation_camping">Na kampu se kuva, pa sa sobom ide kuhinja.</string>
-    <string name="rule_accommodation_hotel">Hotel daje peškire, fen i gel za tuširanje, pa oni ostaju kod kuće.</string>
-    <string name="rule_nights_gte5">Od pet noći naviše odeća se rotira, pa se dodaje sekcija za održavanje. Za kraće se ne dodaje.</string>
-    <string name="rule_nights_gte14">Preko dve nedelje se pere, a ne pakuje: donji veš i čarape prelaze na fiksnih deset uz plan pranja na pola puta.</string>
-    <string name="rule_activity_beach">Označio si plažu.</string>
-    <string name="rule_activity_hiking">Označio si planinarenje.</string>
-    <string name="rule_activity_business">Označio si poslovno putovanje.</string>
-    <string name="rule_activity_driving">Označio si vožnju.</string>
-    <string name="rule_activity_gym">Označio si teretanu.</string>
-    <string name="rule_activity_formal">Označio si svečanu večeru.</string>
-    <string name="rule_core">Deo osnovne liste koja ide svuda.</string>
+    <string name="rule_nights_gte5">Ide na putovanja od pet i više noći.</string>
+    <string name="rule_nights_gte14">Ide na putovanja od 14 i više noći. Donji veš i čarape prelaze na fiksnih deset, jer se preko dve nedelje pere, a ne pakuje.</string>
+    <string name="rule_core">Ide na svako putovanje: grupa Uvek.</string>
 
     <!-- Pravila količine -->
     <string name="quantity_per_nights">%1$d po noći</string>
@@ -135,10 +118,10 @@
     <string name="catalogue_sort_most_used">Najkorišćenije</string>
     <string name="catalogue_sort_unused">Nekorišćeno preko godinu</string>
     <string name="catalogue_sort_alphabetical">Po azbuci</string>
-    <string name="catalogue_used_times">korišćeno %1$d×</string>
+    <string name="catalogue_used_times">Korišćeno %1$d×</string>
     <string name="catalogue_last_used">poslednji put %1$s</string>
-    <string name="catalogue_never_used">nikad korišćeno</string>
-    <string name="catalogue_left_behind">zaboravljeno %1$d×</string>
+    <string name="catalogue_never_used">Nikad korišćeno</string>
+    <string name="catalogue_left_behind">Zaboravljeno %1$d×</string>
     <string name="catalogue_empty_title">Katalog je prazan</string>
     <string name="catalogue_empty_body">Ovo ne bi trebalo da se desi — seed se izvršava pri prvom pokretanju. Uvezi kopiju ili dodaj prvu stavku ručno.</string>
     <string name="catalogue_unused_empty_title">Ništa ne skuplja prašinu</string>
@@ -262,4 +245,97 @@
     <string name="settings_language_serbian">Srpski</string>
     <string name="settings_language_english">English</string>
     <string name="settings_language_note_old">Na Androidu 12 i starijem jezik prati telefon.</string>
+    <string name="action_undo">Poništi</string>
+    <string name="trips_archive_header">Arhiva</string>
+    <string name="trips_trash_header">Kanta</string>
+    <string name="trips_trashed">Putovanje je u kanti</string>
+    <string name="trash_restore">Vrati</string>
+    <string name="trash_delete_forever">Obriši trajno</string>
+    <string name="trash_delete_confirm_title">Trajno obrisati „%1$s”?</string>
+    <string name="trash_delete_confirm_body">Ovo se ne može poništiti.</string>
+    <string name="trash_sheet_body">Putovanje stoji u kanti 30 dana, pa se briše trajno.</string>
+    <string name="trip_menu_trip">Putovanje</string>
+    <string name="trip_edit">Izmeni putovanje</string>
+    <string name="trip_copy">Kopiraj putovanje</string>
+    <string name="trip_archive">Arhiviraj</string>
+    <string name="trip_unarchive">Vrati iz arhive</string>
+    <string name="trip_trash">Premesti u kantu</string>
+    <string name="trip_archived_done">Putovanje je arhivirano</string>
+    <string name="trip_unarchived_done">Putovanje je opet među aktivnim</string>
+    <string name="trip_edit_title">Izmena putovanja</string>
+    <string name="trip_copy_title">Kopija putovanja</string>
+    <string name="trip_copy_note">Ista lista, ništa štiklirano.</string>
+    <string name="trip_copy_create">Napravi kopiju</string>
+    <string name="trip_edit_note">Lista ostaje kakva jeste.</string>
+    <string name="recalc_title">Preračunati količine po noći?</string>
+    <string name="recalc_yes">Preračunaj</string>
+    <string name="recalc_no">Zadrži količine</string>
+    <string name="wizard_leave_title">Napustiti novo putovanje?</string>
+    <string name="wizard_no_dates_hint">Bez broja noći putovanje nema datume.</string>
+    <string name="wizard_dates_summary">Od %1$s do %2$s</string>
+    <string name="wizard_create_empty">Napravi praznu</string>
+    <string name="wizard_empty_list">Prazna lista</string>
+    <string name="wizard_empty_list_note">Ništa se ne dodaje, puniš je sam</string>
+    <string name="wizard_empty_preview">Još ništa. Sve dodaješ na putovanju.</string>
+    <string name="wizard_preview_note">Šta ide u koju grupu biraš u Podešavanjima, Podrazumevani sadržaj.</string>
+    <string name="calendar_previous">Prethodni mesec</string>
+    <string name="calendar_next">Sledeći mesec</string>
+    <string name="unsaved_title">Sačuvati izmene?</string>
+    <string name="unsaved_body_cannot_save">Još nema dovoljno da se sačuva.</string>
+    <string name="unsaved_save">Sačuvaj</string>
+    <string name="unsaved_discard">Odbaci</string>
+    <string name="unsaved_keep">Nastavi sa izmenom</string>
+    <string name="group_always">Uvek</string>
+    <string name="group_nights">%1$d i više noći</string>
+    <string name="rule_accommodation">Ide uz smeštaj: %1$s.</string>
+    <string name="rule_activity">Ide uz aktivnost: %1$s.</string>
+    <string name="why_defaults">Došlo je iz podrazumevanog sadržaja.</string>
+    <string name="why_change">Šta gde ide menjaš u Podešavanjima, Podrazumevani sadržaj.</string>
+    <string name="settings_group_lists">Liste</string>
+    <string name="settings_defaults">Podrazumevani sadržaj</string>
+    <string name="settings_defaults_note">Šta čarobnjak stavlja na novo putovanje</string>
+    <string name="settings_group_travellers">Putnici</string>
+    <string name="settings_add_traveller">Dodaj putnika</string>
+    <string name="settings_soon">Uskoro</string>
+    <string name="settings_travellers_locked">Putovanja za više ljudi stižu u nekoj od sledećih verzija.</string>
+    <string name="defaults_subtitle">Šta ide na novo putovanje</string>
+    <string name="defaults_group_stay">Smeštaj</string>
+    <string name="defaults_group_length">Dužina putovanja</string>
+    <string name="defaults_group_activities">Aktivnosti</string>
+    <string name="defaults_add_activity">Nova aktivnost</string>
+    <string name="defaults_activity_name">Naziv aktivnosti</string>
+    <string name="defaults_rename">Preimenuj</string>
+    <string name="defaults_delete_activity">Obriši aktivnost</string>
+    <string name="defaults_delete_activity_confirm">Obrisati „%1$s”? Stavke ostaju u katalogu.</string>
+    <string name="defaults_items_empty_title">U ovoj grupi nema ničega</string>
+    <string name="defaults_items_empty_body">Izaberi stavke iz kataloga, i one koje si sam dodao.</string>
+    <string name="defaults_pick">Izaberi stavke</string>
+    <string name="defaults_search">Pretraži katalog</string>
+    <string name="defaults_always_note">Ide na svako putovanje, šta god da odgovoriš</string>
+    <string name="defaults_saved">Grupa je sačuvana</string>
+    <string name="add_to_catalogue_title">Dodati „%1$s” i u katalog?</string>
+    <string name="add_to_catalogue_body">Onda može u podrazumevani sadržaj i na sledeća putovanja.</string>
+    <string name="add_to_catalogue_yes">Dodaj u katalog</string>
+    <string name="add_to_catalogue_no">Samo ovo putovanje</string>
+    <string name="date_pattern_day">EEE d. MMM</string>
+    <plurals name="items_count">
+        <item quantity="one">%1$d stavka</item>
+        <item quantity="few">%1$d stavke</item>
+        <item quantity="other">%1$d stavki</item>
+    </plurals>
+    <plurals name="calendar_marked_days">
+        <item quantity="one">Dodirni dan polaska · označen %1$d dan</item>
+        <item quantity="few">Dodirni dan polaska · označena %1$d dana</item>
+        <item quantity="other">Dodirni dan polaska · označeno %1$d dana</item>
+    </plurals>
+    <plurals name="trash_days_left">
+        <item quantity="one">Briše se trajno za %1$d dan</item>
+        <item quantity="few">Briše se trajno za %1$d dana</item>
+        <item quantity="other">Briše se trajno za %1$d dana</item>
+    </plurals>
+    <plurals name="recalc_body">
+        <item quantity="one">Broj komada se menja za %1$d stavku. Ništa drugo na listi se ne dira.</item>
+        <item quantity="few">Broj komada se menja za %1$d stavke. Ništa drugo na listi se ne dira.</item>
+        <item quantity="other">Broj komada se menja za %1$d stavki. Ništa drugo na listi se ne dira.</item>
+    </plurals>
 </resources>

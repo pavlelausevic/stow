@@ -58,6 +58,7 @@ internal fun ReturnModeBar(
     onBack: () -> Unit,
     onExport: () -> Unit,
     onToggleMode: () -> Unit,
+    onMore: () -> Unit,
 ) {
     val c = StowTheme.state
     Column(Modifier.fillMaxWidth()) {
@@ -101,6 +102,13 @@ internal fun ReturnModeBar(
                 bordered = false,
                 tint = c.onInk,
             )
+            IconAction(
+                icon = StowIcons.More,
+                description = stringResource(R.string.trip_menu_trip),
+                onClick = onMore,
+                bordered = false,
+                tint = c.onInk,
+            )
         }
         HazardStripe()
     }
@@ -136,35 +144,38 @@ private fun HazardStripe() {
 
 
 @Composable
-internal fun WhyIsThisHereSheet(item: TripItemEntity, onDismiss: () -> Unit) {
+internal fun WhyIsThisHereSheet(
+    item: TripItemEntity,
+    activities: List<rs.lausevic.stow.data.db.ActivityEntity>,
+    onDismiss: () -> Unit,
+) {
     val c = StowTheme.state
     StowSheet(onDismiss = onDismiss, spacing = 11.dp) {
         Text(stringResource(R.string.why_title), style = MaterialTheme.typography.headlineSmall)
+        if (item.ruleId != null) {
+            Text(
+                text = stringResource(R.string.why_body, item.title),
+                style = MaterialTheme.typography.bodyMedium,
+                color = c.ink2,
+            )
+        }
         Text(
-            text = stringResource(R.string.why_body, item.title),
+            text = ruleSentence(item.ruleId, activities),
             style = MaterialTheme.typography.bodyMedium,
-            color = c.ink2,
-        )
-        Column(
-            Modifier
+            color = c.ink,
+            modifier = Modifier
                 .fillMaxWidth()
                 .clip(StowShapes.field)
                 .background(c.accentSoft)
                 .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(3.dp),
-        ) {
-            MicroLabel(stringResource(R.string.why_rule), color = c.accent)
+        )
+        if (item.ruleId != null) {
             Text(
-                text = item.ruleId.orEmpty(),
+                text = stringResource(R.string.why_change),
                 style = MaterialTheme.typography.bodySmall,
-                color = c.ink,
+                color = c.muted,
             )
         }
-        Text(
-            text = ruleSentence(item.ruleId),
-            style = MaterialTheme.typography.bodyMedium,
-            color = c.ink2,
-        )
         StowButton(
             text = stringResource(R.string.action_ok),
             onClick = onDismiss,
@@ -173,51 +184,69 @@ internal fun WhyIsThisHereSheet(item: TripItemEntity, onDismiss: () -> Unit) {
     }
 }
 
+/** Radnja nad putovanjem u listu opcija. */
+internal data class TripAction(val label: String, val onClick: () -> Unit)
+
 /**
- * Pogled na listu: kako se grupiše.
- *
- * Stoji do filtera, a ne kao još jedna ikona u zaglavlju — i filter i grupisanje menjaju
- * kako lista izgleda, a ne šta u njoj piše.
+ * Opcije putovanja: kako se lista grupiše (samo pri pakovanju) i radnje nad samim
+ * putovanjem (izmena, kopija, arhiva, kanta). Stoji do filtera, a ne kao još jedna
+ * ikona u zaglavlju.
  */
 @Composable
-internal fun ViewOptionsSheet(
-    grouping: GroupBy,
+internal fun TripOptionsSheet(
+    grouping: GroupBy?,
     onGrouping: (GroupBy) -> Unit,
+    actions: List<TripAction>,
     onDismiss: () -> Unit,
 ) {
     val c = StowTheme.state
     StowSheet(onDismiss = onDismiss, spacing = 14.dp) {
         Text(
-            stringResource(R.string.trip_view_options),
+            stringResource(R.string.trip_menu_trip),
             style = MaterialTheme.typography.headlineSmall,
+            modifier = Modifier.fillMaxWidth(),
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
 
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            MicroLabel(stringResource(R.string.trip_grouping))
-            SegmentedControl(
-                options = GroupBy.entries,
-                selected = grouping,
-                label = {
-                    when (it) {
-                        GroupBy.SECTION -> stringResource(R.string.group_by_section)
-                        GroupBy.BAG -> stringResource(R.string.group_by_bag)
-                        GroupBy.TRAVELLER -> stringResource(R.string.group_by_traveller)
-                    }
-                },
-                onSelect = onGrouping,
-            )
+        if (grouping != null) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                MicroLabel(stringResource(R.string.trip_grouping))
+                SegmentedControl(
+                    options = GroupBy.entries,
+                    selected = grouping,
+                    label = {
+                        when (it) {
+                            GroupBy.SECTION -> stringResource(R.string.group_by_section)
+                            GroupBy.BAG -> stringResource(R.string.group_by_bag)
+                            GroupBy.TRAVELLER -> stringResource(R.string.group_by_traveller)
+                        }
+                    },
+                    onSelect = onGrouping,
+                )
+            }
+            // Redni broj stavke je po sekciji, pa dugmeta „Preuredi" u donjoj traci nema
+            // dok se gleda po torbi ili putniku. Rečenica stoji ovde da nestanak ne
+            // izgleda kao kvar.
+            if (grouping != GroupBy.SECTION) {
+                MicroLabel(stringResource(R.string.trip_reorder_only_sections), color = c.muted)
+            }
         }
-        // Redni broj stavke je po sekciji, pa dugmeta „Preuredi" u donjoj traci nema
-        // dok se gleda po torbi ili putniku. Rečenica stoji ovde da nestanak ne
-        // izgleda kao kvar.
-        if (grouping != GroupBy.SECTION) {
-            MicroLabel(stringResource(R.string.trip_reorder_only_sections), color = c.muted)
+
+        ItemGroup {
+            actions.forEachIndexed { index, action ->
+                if (index > 0) RowDivider()
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = action.onClick)
+                        .padding(vertical = 13.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(action.label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                    Icon(StowIcons.Chevron, null, tint = c.ink2, modifier = Modifier.size(18.dp))
+                }
+            }
         }
-        StowButton(
-            text = stringResource(R.string.action_ok),
-            onClick = onDismiss,
-            modifier = Modifier.fillMaxWidth(),
-        )
     }
 }
 
