@@ -299,6 +299,7 @@ class SeedAndTransferTest {
         val result = transfer.import(first)
 
         assertEquals("uvoz u istu bazu ne sme da doda ništa", 0, result.added)
+        assertEquals("ista kopija nije izmena: poruka ne sme da javi stotine izmenjenih", 0, result.updated)
 
         val second = transfer.export()
         assertEquals(

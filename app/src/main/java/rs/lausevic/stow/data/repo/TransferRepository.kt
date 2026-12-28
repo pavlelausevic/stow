@@ -38,6 +38,7 @@ class TransferRepository(
     private val database: StowDatabase,
 ) {
 
+    /** `updated` broji samo redove u kojima je kopija STROGO novija: ista kopija uvezena dvaput daje 0 i 0. */
     data class ImportResult(val added: Int, val updated: Int)
 
     class BadFormat(message: String) : Exception(message)
@@ -173,7 +174,7 @@ class TransferRepository(
                             lastLeftBehindAt = maxOfNullable(existing.lastLeftBehindAt, incoming.lastLeftBehindAt),
                         ),
                     )
-                    if (newer) updated++
+                    if (dto.updatedAt > existing.updatedAt) updated++
                     catalogByUuid[dto.uuid] = existing.id
                 }
             }
@@ -196,7 +197,7 @@ class TransferRepository(
                             seedKey = existing.seedKey ?: dto.seedKey,
                         ),
                     )
-                    if (newer) updated++
+                    if (dto.updatedAt > existing.updatedAt) updated++
                     travellerByUuid[dto.uuid] = existing.id
                 }
             }
@@ -219,7 +220,7 @@ class TransferRepository(
                     defaultsDao.updateActivity(
                         merged.copy(id = existing.id, uuid = dto.uuid, seedKey = existing.seedKey ?: dto.seedKey),
                     )
-                    if (newer) updated++
+                    if (dto.updatedAt > existing.updatedAt) updated++
                     activityByUuid[dto.uuid] = existing.id
                 }
             }
@@ -265,7 +266,7 @@ class TransferRepository(
                 } else {
                     if (dto.updatedAt >= existing.updatedAt) {
                         tripDao.update(dto.toEntity().copy(id = existing.id))
-                        updated++
+                        if (dto.updatedAt > existing.updatedAt) updated++
                     }
                     tripByUuid[dto.uuid] = existing.id
                 }
@@ -306,7 +307,7 @@ class TransferRepository(
                     tripDao.updateItem(
                         dto.toEntity(sectionId, catalogId, assigneeId).copy(id = existing.id),
                     )
-                    updated++
+                    if (dto.updatedAt > existing.updatedAt) updated++
                 }
             }
         }
