@@ -114,9 +114,7 @@ class TripComposer(
         val itemOrder = mutableMapOf<Long, Int>()
         placed.forEach { (pick, item, place) ->
             val sectionId = sectionIds.getValue(place)
-            val rule = DefaultContent.quantityOverride(item.seedKey, nights)
-                ?.let { QuantityRuleColumns.from(it) }
-                ?: item.ruleColumns()
+            val rule = item.ruleColumns()
             val order = itemOrder.getOrDefault(sectionId, 0)
             itemOrder[sectionId] = order + 1
             tripDao.insertItem(
@@ -133,6 +131,7 @@ class TripComposer(
                     ruleArgs = nights?.let { """{"nights":$it}""" },
                     sortOrder = order,
                     seedKey = item.translatableSeedKey(),
+                    ruleKey = item.seedKey,
                 ),
             )
             catalogDao.recordUse(item.id)

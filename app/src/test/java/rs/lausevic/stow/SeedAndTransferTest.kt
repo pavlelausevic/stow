@@ -243,6 +243,30 @@ class SeedAndTransferTest {
     }
 
     @Test
+    fun `D9 E4 socks are ten over two weeks and go back to per night when the trip gets shorter`() = runBlocking {
+        applySeed()
+        val start = LocalDate.of(2026, 9, 12).toEpochDay()
+        val tripId = composer.compose(
+            TripComposer.Request("Dugo", null, start, start + 15, Accommodation.APARTMENT, emptyList()),
+        )
+        val socksId = db.catalogDao().bySeedKey("socks")!!.id
+        // Korisnik je preimenovao čarape: pravilo ih i dalje prepoznaje po ključu iz kataloga.
+        db.catalogDao().update(db.catalogDao().byId(socksId)!!.copy(name = "Moje čarape", userEdited = true))
+        suspend fun socks() = trips.items(tripId).first { it.catalogItemId == socksId }.quantityCount
+        assertEquals(10, socks())
+
+        trips.editTrip(tripId, "Dugo", null, start, start + 3, recalculate = true)
+        val shortCount = socks()
+        assertTrue("kratko putovanje: po noći, ne 10 (bilo $shortCount)", shortCount != null && shortCount < 10)
+
+        val socksRow = trips.items(tripId).first { it.catalogItemId == socksId }.id
+        val change = trips.recalculationFor(tripId, start, start + 20).single { it.itemId == socksRow }
+        assertEquals("pitanje pre čuvanja pokazuje istu promenu", shortCount to 10, change.from to change.to)
+        trips.editTrip(tripId, "Dugo", null, start, start + 20, recalculate = true)
+        assertEquals("opet preko dve nedelje", 10, socks())
+    }
+
+    @Test
     fun `every generated item can say which rule put it there`() = runBlocking {
         applySeed()
         val tripId = composer.compose(

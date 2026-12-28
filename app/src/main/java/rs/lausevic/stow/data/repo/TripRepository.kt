@@ -10,6 +10,7 @@ import rs.lausevic.stow.data.db.ShoppingRow
 import rs.lausevic.stow.data.db.DefaultsDao
 import rs.lausevic.stow.data.db.TRASH_DAYS
 import rs.lausevic.stow.data.db.TombstoneEntity
+import rs.lausevic.stow.domain.DefaultContent
 import rs.lausevic.stow.domain.TripEdit
 import java.util.concurrent.TimeUnit
 import rs.lausevic.stow.data.db.TripDao
@@ -26,7 +27,6 @@ import rs.lausevic.stow.data.model.Bag
 import rs.lausevic.stow.data.model.ItemKind
 import rs.lausevic.stow.data.model.PackStatus
 import rs.lausevic.stow.data.model.QuantityRule
-import rs.lausevic.stow.data.model.QuantityRule.Companion.resolve
 import rs.lausevic.stow.data.model.QuantityRuleColumns
 import rs.lausevic.stow.data.model.SectionPhase
 import rs.lausevic.stow.data.model.TripMode
@@ -96,6 +96,7 @@ class TripRepository(
         )
 
         val nights = nightsBetween(startDate, endDate)
+        val seedKeys = catalogSeedKeys()
         tripDao.sections(sourceTripId).forEach { section ->
             val newSectionId = tripDao.insertSection(
                 TripSectionEntity(
@@ -123,6 +124,7 @@ class TripRepository(
                         sortOrder = item.sortOrder,
                         assigneeId = item.assigneeId,
                         seedKey = item.seedKey,
+                        ruleKey = seedKeys.keyOf(item),
                     ),
                 )
                 item.catalogItemId?.let { catalogDao.recordUse(it) }
@@ -145,6 +147,8 @@ class TripRepository(
         sortOrder: Int,
         assigneeId: Long? = null,
         seedKey: String? = null,
+        /** Seed ključ stavke kataloga, za pravila količine koja ga traže (14 noći). */
+        ruleKey: String? = null,
     ): TripItemEntity {
         // Zadatak nema torbu ni količinu — nije predmet.
         val effectiveRule = if (kind == ItemKind.TASK) {
@@ -158,7 +162,7 @@ class TripRepository(
             title = title,
             note = note,
             kind = kind,
-            quantityCount = effectiveRule.toRule().resolve(nights),
+            quantityCount = if (kind == ItemKind.TASK) null else DefaultContent.quantity(effectiveRule.toRule(), ruleKey, nights),
             ruleType = effectiveRule.type,
             rulePer = effectiveRule.per,
             rulePlus = effectiveRule.plus,
@@ -210,6 +214,7 @@ class TripRepository(
                 // Iz kataloga dolazi i ključ: pre-setovana stavka je pre-setovana i kad
                 // je dodata ručno. Slobodan unos ga nema i ostaje kako je ukucan.
                 seedKey = catalogItem?.translatableSeedKey(),
+                ruleKey = catalogItem?.seedKey,
             ),
         )
         catalogItem?.let { catalogDao.recordUse(it.id) }
@@ -299,13 +304,23 @@ class TripRepository(
         if (recalculate) {
             val nights = nightsBetween(startDate, endDate)
             val items = tripDao.items(tripId)
-            tripDao.updateItems(TripEdit.apply(items, TripEdit.recalculate(items, nights), nights, now))
+            val seedKeys = catalogSeedKeys()
+            val changes = TripEdit.recalculate(items, nights) { seedKeys.keyOf(it) }
+            tripDao.updateItems(TripEdit.apply(items, changes, nights, now))
         }
     }
 
     /** Koliko stavki bi promenilo broj za nove datume — pitanje pre čuvanja izmene. */
-    suspend fun recalculationFor(tripId: Long, startDate: Long?, endDate: Long?): List<TripEdit.Change> =
-        TripEdit.recalculate(tripDao.items(tripId), nightsBetween(startDate, endDate))
+    suspend fun recalculationFor(tripId: Long, startDate: Long?, endDate: Long?): List<TripEdit.Change> {
+        val seedKeys = catalogSeedKeys()
+        return TripEdit.recalculate(tripDao.items(tripId), nightsBetween(startDate, endDate)) { seedKeys.keyOf(it) }
+    }
+
+    /** Seed ključ stavke kataloga po ID-u; stavka putovanja bez kataloga daje svoj. */
+    private suspend fun catalogSeedKeys(): Map<Long, String?> = catalogDao.all().associate { it.id to it.seedKey }
+
+    private fun Map<Long, String?>.keyOf(item: TripItemEntity): String? =
+        item.catalogItemId?.let { this[it] } ?: item.seedKey
 
     suspend fun uncheckAll(tripId: Long) = tripDao.uncheckAll(tripId)
 

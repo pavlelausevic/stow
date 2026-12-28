@@ -18,7 +18,7 @@ Tests: `DefaultContentPropertyTest`, `SeedAndTransferTest`.
 | D6 | The same answers twice | The same list |
 | D7 | The wizard preview | Counts exactly the items that creating the trip adds; an archived catalogue item is in neither |
 | D8 | A custom activity | Adds what the user put in it; an item that is already in Always stays credited to Always |
-| D9 | 14 nights or more | Underwear and socks become a fixed 10 (washed, not packed) |
+| D9 | 14 nights or more | Underwear and socks are 10 (washed, not packed); the per-night rule stays on the item |
 | D10 | "Empty list" switched on | The trip is created with no items |
 | D11 | Seed runs again (app update) | Nothing is duplicated; a group the user changed or emptied is not refilled |
 
@@ -40,6 +40,7 @@ Tests: `TripRulesPropertyTest` (`E1`–`E3`), `DatabaseTest`.
 | E1 | Name or destination changed | Saved; nothing on the list changes |
 | E2 | Dates changed and some per-night quantities would change | Asked first: recalculate or keep. Only items with a per-night rule change; nothing is added or removed |
 | E3 | Recalculated twice for the same nights | The second pass changes nothing |
+| E4 | A 14+ night trip shortened below 14, or the other way | Underwear and socks follow D9 again: per night below, 10 from 14 |
 
 ## Calendar under the nights field
 

@@ -3,7 +3,6 @@ package rs.lausevic.stow.domain
 
 import rs.lausevic.stow.data.db.TripItemEntity
 import rs.lausevic.stow.data.db.ruleColumns
-import rs.lausevic.stow.data.model.QuantityRule.Companion.resolve
 import rs.lausevic.stow.data.model.RuleType
 
 /**
@@ -15,11 +14,18 @@ object TripEdit {
 
     data class Change(val itemId: Long, val from: Int?, val to: Int?)
 
-    /** Stavke kojima se broj menja za novi broj noći. Ništa drugo se ne dira. */
-    fun recalculate(items: List<TripItemEntity>, nights: Int?): List<Change> =
+    /**
+     * Stavke kojima se broj menja za novi broj noći. Ništa drugo se ne dira. [seedKeyOf]
+     * je seed ključ stavke kataloga (pravilo 14 noći ga traži i kad je stavka izmenjena).
+     */
+    fun recalculate(
+        items: List<TripItemEntity>,
+        nights: Int?,
+        seedKeyOf: (TripItemEntity) -> String? = { it.seedKey },
+    ): List<Change> =
         items.mapNotNull { item ->
             if (item.ruleType != RuleType.PER_NIGHTS) return@mapNotNull null
-            val next = item.ruleColumns().toRule().resolve(nights)
+            val next = DefaultContent.quantity(item.ruleColumns().toRule(), seedKeyOf(item), nights)
             if (next == item.quantityCount) null else Change(item.id, item.quantityCount, next)
         }
 

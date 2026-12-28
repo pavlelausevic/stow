@@ -3,6 +3,7 @@ package rs.lausevic.stow.domain
 
 import rs.lausevic.stow.data.model.Accommodation
 import rs.lausevic.stow.data.model.QuantityRule
+import rs.lausevic.stow.data.model.QuantityRule.Companion.resolve
 
 /**
  * Grupa podrazumevanog sadržaja. U bazi je `groupKey` (+ `activityId` za aktivnost).
@@ -93,6 +94,13 @@ object DefaultContent {
                 .map { Pick(it.catalogItemId, group) }
         }
     }
+
+    /**
+     * Broj komada na putovanju. Jedino mesto ovog pravila: pravljenje putovanja i izmena
+     * datuma ga oba zovu, pa se čarape vrate na pravilo po noći kad putovanje skrati.
+     */
+    fun quantity(rule: QuantityRule, seedKey: String?, nights: Int?): Int? =
+        (quantityOverride(seedKey, nights) ?: rule).resolve(nights)
 
     /**
      * Količina koju dužina menja bez obzira na katalog: preko dve nedelje se pere, pa
