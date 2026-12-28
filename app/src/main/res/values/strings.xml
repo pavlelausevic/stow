@@ -118,7 +118,7 @@
 
     <!-- Catalogue -->
     <string name="catalogue_title">Catalogue</string>
-    <string name="catalogue_subtitle">%1$d items · %2$d tasks</string>
+    <string name="catalogue_subtitle">%1$s · %2$s</string>
     <string name="catalogue_sort_most_used">Most used</string>
     <string name="catalogue_sort_unused">Unused over a year</string>
     <string name="catalogue_sort_alphabetical">A to Z</string>
@@ -154,7 +154,7 @@
 
     <!-- Shopping -->
     <string name="shopping_title">Shopping</string>
-    <string name="shopping_subtitle">%1$d items · %2$d trips</string>
+    <string name="shopping_subtitle">%1$s · %2$s</string>
     <string name="shopping_empty_title">Nothing to buy</string>
     <string name="shopping_empty_body">Nothing across your active trips is marked as to buy. Long-press an item on a trip to put it here.</string>
 
@@ -322,6 +322,14 @@
     <plurals name="items_count">
         <item quantity="one">%1$d item</item>
         <item quantity="other">%1$d items</item>
+    </plurals>
+    <plurals name="tasks_count">
+        <item quantity="one">%1$d task</item>
+        <item quantity="other">%1$d tasks</item>
+    </plurals>
+    <plurals name="trips_count">
+        <item quantity="one">%1$d trip</item>
+        <item quantity="other">%1$d trips</item>
     </plurals>
     <plurals name="calendar_marked_days">
         <item quantity="one">Tap the day you leave · %1$d day marked</item>

@@ -19,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
@@ -63,7 +64,11 @@ fun ShoppingScreen(
         topBar = {
             StowTopBar(
                 title = stringResource(R.string.shopping_title),
-                subtitle = stringResource(R.string.shopping_subtitle, rows.size, tripCount),
+                subtitle = stringResource(
+                    R.string.shopping_subtitle,
+                    pluralStringResource(R.plurals.items_count, rows.size, rows.size),
+                    pluralStringResource(R.plurals.trips_count, tripCount, tripCount),
+                ),
             )
         },
         bottomBar = { StowBottomBar(destinations, route, onSelectTab) },

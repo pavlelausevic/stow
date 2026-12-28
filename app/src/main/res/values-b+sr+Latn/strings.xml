@@ -115,7 +115,7 @@
 
     <!-- Katalog -->
     <string name="catalogue_title">Katalog</string>
-    <string name="catalogue_subtitle">%1$d stavki · %2$d zadataka</string>
+    <string name="catalogue_subtitle">%1$s · %2$s</string>
     <string name="catalogue_sort_most_used">Najkorišćenije</string>
     <string name="catalogue_sort_unused">Nekorišćeno preko godinu</string>
     <string name="catalogue_sort_alphabetical">Po azbuci</string>
@@ -151,7 +151,7 @@
 
     <!-- Nabavka -->
     <string name="shopping_title">Nabavka</string>
-    <string name="shopping_subtitle">%1$d stavki · %2$d putovanja</string>
+    <string name="shopping_subtitle">%1$s · %2$s</string>
     <string name="shopping_empty_title">Nema šta da se kupi</string>
     <string name="shopping_empty_body">Ništa na aktivnim putovanjima nije označeno za nabavku. Dugi pritisak na stavku je stavlja ovde.</string>
 
@@ -323,6 +323,16 @@
         <item quantity="one">%1$d stavka</item>
         <item quantity="few">%1$d stavke</item>
         <item quantity="other">%1$d stavki</item>
+    </plurals>
+    <plurals name="tasks_count">
+        <item quantity="one">%1$d zadatak</item>
+        <item quantity="few">%1$d zadatka</item>
+        <item quantity="other">%1$d zadataka</item>
+    </plurals>
+    <plurals name="trips_count">
+        <item quantity="one">%1$d putovanje</item>
+        <item quantity="few">%1$d putovanja</item>
+        <item quantity="other">%1$d putovanja</item>
     </plurals>
     <plurals name="calendar_marked_days">
         <item quantity="one">Dodirni dan polaska · označen %1$d dan</item>

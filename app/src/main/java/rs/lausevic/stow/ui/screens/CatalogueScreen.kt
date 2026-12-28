@@ -21,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import rs.lausevic.stow.AppContainer
@@ -70,7 +71,11 @@ fun CatalogueScreen(
         topBar = {
             StowTopBar(
                 title = stringResource(R.string.catalogue_title),
-                subtitle = stringResource(R.string.catalogue_subtitle, itemCount, taskCount),
+                subtitle = stringResource(
+                    R.string.catalogue_subtitle,
+                    pluralStringResource(R.plurals.items_count, itemCount, itemCount),
+                    pluralStringResource(R.plurals.tasks_count, taskCount, taskCount),
+                ),
                 actions = {
                     IconAction(
                         icon = StowIcons.Add,
