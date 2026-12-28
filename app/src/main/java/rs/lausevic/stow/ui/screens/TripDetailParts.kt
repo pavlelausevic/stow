@@ -39,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import rs.lausevic.stow.R
 import rs.lausevic.stow.data.db.TripItemEntity
@@ -74,6 +75,7 @@ internal fun ReturnModeBar(
                 description = stringResource(R.string.action_back),
                 onClick = onBack,
                 bordered = false,
+                tint = c.onInk,
             )
             Column(Modifier.weight(1f)) {
                 Text(
@@ -81,6 +83,7 @@ internal fun ReturnModeBar(
                     style = MaterialTheme.typography.headlineMedium,
                     color = c.onInk,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 MicroLabel(subtitle, Modifier.padding(top = 3.dp), color = c.onInk.copy(alpha = 0.75f))
             }
@@ -89,12 +92,14 @@ internal fun ReturnModeBar(
                 description = stringResource(R.string.trip_export_pdf),
                 onClick = onExport,
                 bordered = false,
+                tint = c.onInk,
             )
             IconAction(
                 icon = StowIcons.SwapMode,
                 description = stringResource(R.string.trip_mode_toggle),
                 onClick = onToggleMode,
                 bordered = false,
+                tint = c.onInk,
             )
         }
         HazardStripe()

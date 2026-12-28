@@ -89,6 +89,7 @@ fun IconAction(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     bordered: Boolean = true,
+    tint: Color = StowTheme.state.ink2,
 ) {
     val c = StowTheme.state
     Box(
@@ -106,7 +107,7 @@ fun IconAction(
                 .then(if (bordered) Modifier.border(1.dp, c.line2, StowShapes.pill) else Modifier),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, contentDescription = null, tint = c.ink2, modifier = Modifier.size(19.dp))
+            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(19.dp))
         }
     }
 }
