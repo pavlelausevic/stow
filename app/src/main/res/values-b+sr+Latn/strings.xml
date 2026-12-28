@@ -16,7 +16,7 @@
 
     <!-- Putovanja -->
     <string name="trips_title">Putovanja</string>
-    <string name="trips_subtitle">%1$d aktivnih · %2$d arhiviranih</string>
+    <string name="trips_subtitle">%1$s · %2$s</string>
     <string name="trips_empty_title">Nijedno putovanje</string>
     <string name="trips_empty_body">Katalog je već pun — %1$d stavki i %2$d zadataka ušlo je pri prvom pokretanju. Fali samo odredište i broj noći.</string>
     <string name="trips_empty_action">Napravi putovanje</string>
@@ -209,7 +209,7 @@
     <string name="settings_no_browser">Nijedna aplikacija na ovom uređaju ne ume da otvori link.</string>
 
     <!-- Uvoz / izvoz -->
-    <string name="import_done">Uvezeno: %1$d novih, %2$d izmenjenih</string>
+    <string name="import_done">Uvezeno: novih %1$d, izmenjenih %2$d</string>
     <string name="import_failed">Uvoz nije uspeo: %1$s</string>
     <string name="import_bad_version">Ovaj fajl je napisala novija verzija Stow-a (šema %1$d).</string>
     <string name="import_bad_format">Ovo nije Stow fajl.</string>
@@ -333,6 +333,16 @@
         <item quantity="one">%1$d putovanje</item>
         <item quantity="few">%1$d putovanja</item>
         <item quantity="other">%1$d putovanja</item>
+    </plurals>
+    <plurals name="trips_active_count">
+        <item quantity="one">%1$d aktivno</item>
+        <item quantity="few">%1$d aktivna</item>
+        <item quantity="other">%1$d aktivnih</item>
+    </plurals>
+    <plurals name="trips_archived_count">
+        <item quantity="one">%1$d arhivirano</item>
+        <item quantity="few">%1$d arhivirana</item>
+        <item quantity="other">%1$d arhiviranih</item>
     </plurals>
     <plurals name="calendar_marked_days">
         <item quantity="one">Dodirni dan polaska · označen %1$d dan</item>

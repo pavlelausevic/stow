@@ -20,7 +20,7 @@
 
     <!-- Trips -->
     <string name="trips_title">Trips</string>
-    <string name="trips_subtitle">%1$d active · %2$d archived</string>
+    <string name="trips_subtitle">%1$s · %2$s</string>
     <string name="trips_empty_title">No trips yet</string>
     <string name="trips_empty_body">The catalogue is already stocked — %1$d items and %2$d tasks arrived on first launch. All that is missing is a destination and a number of nights.</string>
     <string name="trips_empty_action">Create a trip</string>
@@ -330,6 +330,14 @@
     <plurals name="trips_count">
         <item quantity="one">%1$d trip</item>
         <item quantity="other">%1$d trips</item>
+    </plurals>
+    <plurals name="trips_active_count">
+        <item quantity="one">%1$d active</item>
+        <item quantity="other">%1$d active</item>
+    </plurals>
+    <plurals name="trips_archived_count">
+        <item quantity="one">%1$d archived</item>
+        <item quantity="other">%1$d archived</item>
     </plurals>
     <plurals name="calendar_marked_days">
         <item quantity="one">Tap the day you leave · %1$d day marked</item>

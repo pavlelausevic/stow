@@ -31,7 +31,7 @@ class PluralsTest {
         return out
     }
 
-    private val needed = listOf("items_count", "tasks_count", "trips_count")
+    private val needed = listOf("items_count", "tasks_count", "trips_count", "trips_active_count", "trips_archived_count")
 
     @Test fun englishHasOneAndOther() {
         val p = plurals("values")

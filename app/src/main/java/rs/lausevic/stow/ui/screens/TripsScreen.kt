@@ -126,7 +126,11 @@ fun TripsScreen(
         topBar = {
             StowTopBar(
                 title = stringResource(R.string.trips_title),
-                subtitle = stringResource(R.string.trips_subtitle, activeCount, archivedCount),
+                subtitle = stringResource(
+                    R.string.trips_subtitle,
+                    pluralStringResource(R.plurals.trips_active_count, activeCount, activeCount),
+                    pluralStringResource(R.plurals.trips_archived_count, archivedCount, archivedCount),
+                ),
                 actions = {
                     IconAction(
                         icon = StowIcons.Add,
