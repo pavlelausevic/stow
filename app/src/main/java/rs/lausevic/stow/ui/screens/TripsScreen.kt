@@ -59,6 +59,9 @@ import rs.lausevic.stow.ui.components.IconAction
 import rs.lausevic.stow.ui.components.MicroLabel
 import rs.lausevic.stow.ui.components.Pill
 import rs.lausevic.stow.ui.components.PillTone
+import rs.lausevic.stow.domain.DateFormats
+import rs.lausevic.stow.domain.TripBadge
+import rs.lausevic.stow.ui.components.appLocale
 import rs.lausevic.stow.ui.components.ProgressStrip
 import rs.lausevic.stow.ui.components.StowBottomBar
 import rs.lausevic.stow.ui.components.StowButton
@@ -68,7 +71,6 @@ import rs.lausevic.stow.ui.components.StowScreen
 import rs.lausevic.stow.ui.components.StowTopBar
 import rs.lausevic.stow.ui.theme.StowTheme
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 private data class TripRow(val trip: TripEntity, val progress: TripProgressByTrip?, val leftBehind: Int)
@@ -423,7 +425,15 @@ private fun TripTagCard(row: TripRow, onClick: () -> Unit) {
                                 tone = PillTone.ALERT,
                             )
                         }
-                        Pill(stringResource(R.string.trips_archived))
+                        Pill(
+                            stringResource(
+                                if (TripBadge.of(trip.isArchived, trip.completedAt) == TripBadge.ARCHIVED) {
+                                    R.string.trips_archived
+                                } else {
+                                    R.string.trips_closed
+                                },
+                            ),
+                        )
                     }
                 } else if (progress != null && progress.total > 0) {
                     Box(Modifier.padding(top = 9.dp)) {
@@ -474,12 +484,12 @@ private fun accommodationCode(accommodation: Accommodation): String = when (acco
     Accommodation.FAMILY -> "FAM"
 }
 
-private val dayMonth: DateTimeFormatter = DateTimeFormatter.ofPattern("dd MMM")
 
 @Composable
 private fun dateRange(trip: TripEntity): String {
     val start = trip.startDate?.let { LocalDate.ofEpochDay(it) }
     val end = trip.endDate?.let { LocalDate.ofEpochDay(it) }
+    val dayMonth = DateFormats.dayMonth(appLocale())
     return when {
         start != null && end != null -> {
             val nights = TripRepository.nightsBetween(trip.startDate, trip.endDate) ?: 0

@@ -25,6 +25,7 @@
     <string name="trips_to_buy_count">%1$d za nabavku</string>
     <string name="trips_created_recently">Napravljeno nedavno</string>
     <string name="trips_archived">Arhivirano</string>
+    <string name="trips_closed">Završeno</string>
     <string name="trips_left_behind_count">%1$d ostavljeno</string>
 
     <!-- Putovanje -->

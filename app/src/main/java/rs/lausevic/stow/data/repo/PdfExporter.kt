@@ -3,6 +3,7 @@ package rs.lausevic.stow.data.repo
 
 import android.content.Context
 import rs.lausevic.stow.R
+import rs.lausevic.stow.domain.DateFormats
 import rs.lausevic.stow.data.db.TripEntity
 import rs.lausevic.stow.data.db.TripItemEntity
 import rs.lausevic.stow.data.db.TripSectionEntity
@@ -19,6 +20,7 @@ import rs.lausevic.stow.pdf.TrueTypeFont
 import java.io.File
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import rs.lausevic.stow.domain.TextMatching
 
 /**
@@ -105,7 +107,7 @@ class PdfExporter(private val context: Context) {
                 if (options.returning) R.string.trip_mode_returning else R.string.trip_mode_packing,
             ).split(" "),
             sections = pdfSections,
-            footerLeft = "Stow · ${LocalDate.now().format(dayMonthYear)}",
+            footerLeft = "Stow · ${LocalDate.now().format(dayMonthYear())}",
             pageLabel = { page, total -> "$page / $total" },
         )
     }
@@ -169,9 +171,9 @@ class PdfExporter(private val context: Context) {
                 nights,
                 nights,
             )
-            add("${start.format(dayMonthYear)} – ${end.format(dayMonthYear)} · $nightsLabel")
+            add("${start.format(dayMonthYear())} – ${end.format(dayMonthYear())} · $nightsLabel")
         } else if (start != null) {
-            add(start.format(dayMonthYear))
+            add(start.format(dayMonthYear()))
         }
         val who = options.travellerName?.let { context.getString(R.string.export_who_one, it) }
             ?: context.getString(R.string.traveller_everyone)
@@ -184,9 +186,10 @@ class PdfExporter(private val context: Context) {
     private fun loadFont(assetPath: String): TrueTypeFont =
         TrueTypeFont(context.assets.open(assetPath).use { it.readBytes() })
 
+    private fun dayMonthYear(): DateTimeFormatter = DateFormats.dayMonthYear(Locale.getDefault())
+
     private companion object {
         const val REGULAR = "fonts/rubik_regular.ttf"
         const val SEMIBOLD = "fonts/rubik_semibold.ttf"
-        val dayMonthYear: DateTimeFormatter = DateTimeFormatter.ofPattern("dd MMM yyyy")
     }
 }

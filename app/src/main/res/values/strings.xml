@@ -29,6 +29,7 @@
     <string name="trips_to_buy_count">%1$d to buy</string>
     <string name="trips_created_recently">Created recently</string>
     <string name="trips_archived">Archived</string>
+    <string name="trips_closed">Closed</string>
     <string name="trips_left_behind_count">%1$d left behind</string>
 
     <!-- Trip detail -->

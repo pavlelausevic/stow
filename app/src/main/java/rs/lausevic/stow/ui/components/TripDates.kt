@@ -271,4 +271,4 @@ fun dayFormatter(): DateTimeFormatter =
 
 /** Jezik aplikacije, tako da Compose ponovo iscrta datume kad se jezik promeni. */
 @Composable
-private fun appLocale(): Locale = LocalConfiguration.current.locales[0]
+fun appLocale(): Locale = LocalConfiguration.current.locales[0]
