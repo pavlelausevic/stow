@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package rs.lausevic.stow.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -40,6 +41,7 @@ import rs.lausevic.stow.data.model.TripMode
 import rs.lausevic.stow.data.repo.TripRepository
 import rs.lausevic.stow.domain.ReturnList
 import rs.lausevic.stow.domain.TextMatching
+import rs.lausevic.stow.domain.TripBack
 import rs.lausevic.stow.ui.components.ButtonStyle
 import rs.lausevic.stow.ui.components.Choice
 import rs.lausevic.stow.ui.components.ChoiceDialog
@@ -92,6 +94,14 @@ fun TripDetailScreen(
     var query by rememberSaveable { mutableStateOf("") }
     var assigning by remember { mutableStateOf<TripItemEntity?>(null) }
     var reordering by rememberSaveable { mutableStateOf(false) }
+    // "Nazad" prvo zatvara pretragu ili preuređivanje; tek onda napušta ekran.
+    BackHandler(enabled = searching || reordering) {
+        TripBack.close(TripBack.State(searching, reordering, query))?.let {
+            searching = it.searching
+            reordering = it.reordering
+            query = it.query
+        }
+    }
     // Pogled se seje iz podešavanja, pa se dalje menja za ovo putovanje — podešavanje je
     // podrazumevana vrednost, ne zaključana.
     var grouping by remember(settings.defaultGrouping) { mutableStateOf(settings.defaultGrouping) }
