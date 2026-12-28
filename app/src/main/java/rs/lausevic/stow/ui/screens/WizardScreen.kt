@@ -8,7 +8,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -49,6 +48,7 @@ import rs.lausevic.stow.ui.components.SegmentedControl
 import rs.lausevic.stow.ui.components.StateBox
 import rs.lausevic.stow.ui.components.StowButton
 import rs.lausevic.stow.ui.components.StowScreen
+import rs.lausevic.stow.ui.components.JustifiedFlow
 import rs.lausevic.stow.ui.components.StowTextField
 import rs.lausevic.stow.ui.components.StowTopBar
 import rs.lausevic.stow.ui.components.TripDatesPicker
@@ -160,6 +160,7 @@ fun WizardScreen(
                             label = stringResource(R.string.wizard_destination),
                             value = destination,
                             onValueChange = { destination = it },
+                            autoFocus = destination.isEmpty() && name.isEmpty(),
                         )
                         StowTextField(
                             label = stringResource(R.string.wizard_name),
@@ -281,11 +282,7 @@ private fun ActivityChips(
     onToggle: (Long) -> Unit,
 ) {
     val c = StowTheme.state
-    FlowRow(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
+    JustifiedFlow(spacing = 6.dp, rowSpacing = 6.dp, modifier = Modifier.fillMaxWidth()) {
         options.forEach { (id, label) ->
             val on = id in selected
             Text(
@@ -295,7 +292,6 @@ private fun ActivityChips(
                 textAlign = TextAlign.Center,
                 maxLines = 1,
                 modifier = Modifier
-                    .weight(1f)
                     .clip(StowShapes.pill)
                     .background(if (on) c.accentSoft else MaterialTheme.colorScheme.surface)
                     .border(1.dp, if (on) c.accent else c.line2, StowShapes.pill)

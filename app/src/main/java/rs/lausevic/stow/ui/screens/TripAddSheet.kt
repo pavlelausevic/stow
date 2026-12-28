@@ -16,8 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,7 +30,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
@@ -48,7 +45,7 @@ import rs.lausevic.stow.ui.components.ChoiceDialog
 import rs.lausevic.stow.data.model.Bag
 import rs.lausevic.stow.data.model.QuantityRule
 import rs.lausevic.stow.ui.components.ButtonStyle
-import rs.lausevic.stow.ui.components.FieldBox
+import rs.lausevic.stow.ui.components.StowTextField
 import rs.lausevic.stow.ui.components.FilterRow
 import rs.lausevic.stow.ui.components.MicroLabel
 import rs.lausevic.stow.ui.components.Pill
@@ -95,6 +92,7 @@ internal fun TripAddSheet(
     }
 
     val addedText = stringResource(R.string.trip_add_done)
+    val alreadyText = stringResource(R.string.trip_add_already)
     val defaultSection = stringResource(R.string.section_default)
 
     // Ručno ukucana stavka koja još nije u katalogu: pita se da li ide i u katalog.
@@ -109,8 +107,8 @@ internal fun TripAddSheet(
             // je pravi trenutak da se napravi — dugme koje ne radi ništa je gore.
             val targetId = chosenSection?.id
                 ?: container.trips.addSection(tripId, defaultSection, SectionPhase.PACKING)
-            container.trips.addItem(targetId, catalogItem, title, chosenKind, nights)
-            onAdded(addedText)
+            val added = container.trips.addItem(targetId, catalogItem, title, chosenKind, nights)
+            onAdded(if (added) addedText else alreadyText)
             if (closeAfterAdd) onDismiss()
         }
         name = ""
@@ -184,23 +182,13 @@ internal fun TripAddSheet(
             }
         }
 
-        FieldBox(
+        // Otvaranje lista je nov unos, pa tastatura odmah.
+        StowTextField(
             label = stringResource(R.string.catalogue_field_name),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            BasicTextField(
-                value = name,
-                onValueChange = { name = it },
-                textStyle = LocalTextStyle.current.merge(
-                    MaterialTheme.typography.titleSmall.copy(
-                        color = MaterialTheme.colorScheme.onSurface,
-                    ),
-                ),
-                singleLine = true,
-                cursorBrush = SolidColor(c.accent),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
+            value = name,
+            onValueChange = { name = it },
+            autoFocus = true,
+        )
 
         if (similar.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {

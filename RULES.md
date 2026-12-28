@@ -31,6 +31,15 @@ Where an item goes on the trip (`TripLayout`, tests `L1`–`L4`):
 | L3 | No catalogue section | The item's seed section, else "Everything else" |
 | L4 | Section order | Built-in sections in seed order, then the user's in order of appearance, then "Everything else" |
 
+## Adding to a trip
+
+Tests: `DatabaseTest` (`A1`).
+
+| Id | Situation | Expected |
+|---|---|---|
+| A1 | A catalogue item that is already on the trip is added again (typed or tapped) | Nothing is added; the sheet says it is already on the trip |
+| A2 | A typed name that is not in the catalogue | Asked whether it goes into the catalogue too; either way it goes on the trip |
+
 ## Editing a trip
 
 Tests: `TripRulesPropertyTest` (`E1`–`E3`), `DatabaseTest`.
@@ -66,3 +75,11 @@ Tests: `TripRulesPropertyTest` (`T1`), `SeedAndTransferTest`, `DatabaseTest`.
 | T5 | Deleted forever | Only from the trash, after confirmation; leaves a record that goes into the backup |
 | T6 | Import | Never deletes. A trip deleted forever on the other phone goes to the trash here; a trip already deleted forever here is not brought back |
 | T7 | A trip that came into the trash by import is restored | It is the user's again: the next backup carries it and it is not skipped |
+
+## Activity chips
+
+Tests: `TripRulesPropertyTest` (`J1`).
+
+| Id | Situation | Expected |
+|---|---|---|
+| J1 | Chips of any length | Rows filled in order; a chip is never narrower than its text; every row reaches both margins |

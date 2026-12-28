@@ -17,7 +17,14 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -55,12 +62,29 @@ fun StowTextField(
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier,
     numeric: Boolean = false,
+    /** Tastatura se sama otvara samo za nov unos, nikad pri izmeni. */
+    autoFocus: Boolean = false,
 ) {
     val c = StowTheme.state
-    FieldBox(label = label, modifier = modifier.fillMaxWidth()) {
+    val focus = remember { FocusRequester() }
+    if (autoFocus) LaunchedEffect(Unit) { focus.requestFocus() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    // Dodir bilo gde na okviru (i na natpisu) je dodir na polje, ne samo na red za tekst.
+    FieldBox(
+        label = label,
+        modifier = modifier.fillMaxWidth(),
+        focused = focused,
+        onClick = {
+            focus.requestFocus()
+            keyboard?.show()
+        },
+    ) {
         BasicTextField(
             value = value,
             onValueChange = onValueChange,
+            interactionSource = interaction,
             textStyle = LocalTextStyle.current.merge(
                 MaterialTheme.typography.titleSmall.copy(color = MaterialTheme.colorScheme.onSurface),
             ),
@@ -69,7 +93,7 @@ fun StowTextField(
             keyboardOptions = KeyboardOptions(
                 keyboardType = if (numeric) KeyboardType.Number else KeyboardType.Text,
             ),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().focusRequester(focus),
         )
     }
 }

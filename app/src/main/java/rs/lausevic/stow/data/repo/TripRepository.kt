@@ -193,7 +193,12 @@ class TripRepository(
         title: String,
         kind: ItemKind,
         nights: Int?,
-    ) {
+    ): Boolean {
+        // Ista stavka kataloga je na putovanju najviše jednom (kao i u čarobnjaku).
+        if (catalogItem != null) {
+            val tripId = tripDao.sectionById(sectionId)?.tripId
+            if (tripId != null && tripDao.items(tripId).any { it.catalogItemId == catalogItem.id }) return false
+        }
         val order = (tripDao.itemsInSection(sectionId).maxOfOrNull { it.sortOrder } ?: -1) + 1
         val rule = catalogItem?.let {
             it.ruleColumns()
@@ -218,6 +223,7 @@ class TripRepository(
             ),
         )
         catalogItem?.let { catalogDao.recordUse(it.id) }
+        return true
     }
 
     /** Predlozi za ovo putovanje: najkorišćenije iz kataloga što ovde još nije. */

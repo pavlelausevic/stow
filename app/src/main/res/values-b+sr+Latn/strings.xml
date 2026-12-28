@@ -45,6 +45,7 @@
     <string name="trip_add_section">Sekcija</string>
     <string name="trip_add_kind">Vrsta</string>
     <string name="trip_add_done">Dodato</string>
+    <string name="trip_add_already">Već je na ovom putovanju</string>
     <string name="trip_view_options">Prikaz</string>
     <string name="trip_grouping">Grupisanje</string>
     <string name="trip_assign">Dodeli putnika</string>

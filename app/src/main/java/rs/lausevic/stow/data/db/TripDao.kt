@@ -47,6 +47,9 @@ interface TripDao {
     @Query("SELECT * FROM trip WHERE uuid = :uuid")
     suspend fun byUuid(uuid: String): TripEntity?
 
+    @Query("SELECT * FROM trip_section WHERE id = :id")
+    suspend fun sectionById(id: Long): TripSectionEntity?
+
     /** Vidžet i prečice biraju "tekuće" putovanje: najbliže po datumu, pa najskorije. */
     @Query(
         """

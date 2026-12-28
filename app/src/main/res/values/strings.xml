@@ -49,6 +49,7 @@
     <string name="trip_add_section">Section</string>
     <string name="trip_add_kind">Kind</string>
     <string name="trip_add_done">Added</string>
+    <string name="trip_add_already">Already on this trip</string>
     <string name="trip_view_options">View</string>
     <string name="trip_grouping">Grouping</string>
     <string name="trip_assign">Assign traveller</string>

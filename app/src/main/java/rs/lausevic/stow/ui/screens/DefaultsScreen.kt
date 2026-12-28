@@ -479,6 +479,7 @@ private fun NameSheet(title: String, initial: String, onSave: (String) -> Unit, 
             label = stringResource(R.string.defaults_activity_name),
             value = name,
             onValueChange = { name = it },
+            autoFocus = initial.isEmpty(),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             StowButton(

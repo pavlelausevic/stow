@@ -494,4 +494,16 @@ class DatabaseTest {
         assertTrue(trips.items(id).isEmpty())
         assertNotNull(trips.byId(id))
     }
+
+    @Test
+    fun `A1 a catalogue item already on the trip is not added a second time`() = runBlocking {
+        val mask = catalogItem("Maska")
+        val tripId = tripWith(alwaysGroup(mask), nights = 3)
+        val sectionId = trips.sections(tripId).first().id
+        val entity = db.catalogDao().byId(mask)!!
+
+        assertTrue("slobodan unos istog naziva ide", trips.addItem(sectionId, null, "Maska", ItemKind.ITEM, 3))
+        assertTrue("već je tu", !trips.addItem(sectionId, entity, entity.name, ItemKind.ITEM, 3))
+        assertEquals(1, trips.items(tripId).count { it.catalogItemId == mask })
+    }
 }

@@ -11,6 +11,7 @@ import rs.lausevic.stow.domain.MonthGrid
 import rs.lausevic.stow.domain.TripEdit
 import rs.lausevic.stow.domain.TripFields
 import rs.lausevic.stow.domain.TripLayout
+import rs.lausevic.stow.ui.components.JustifiedRows
 import rs.lausevic.stow.ui.screens.trashDaysLeft
 import java.time.LocalDate
 import java.time.YearMonth
@@ -202,6 +203,28 @@ class TripRulesPropertyTest {
                 assertTrue("$why: putovanje bez imena", TripFields.name(name, destination).isNotEmpty())
             }
             if (text.isNotBlank() && n == null) assertTrue(why, !TripFields.canSave(name, destination, text))
+        }
+    }
+
+    @Test
+    fun `J1 chips keep their natural width, keep their order and touch both margins`() {
+        val random = Lcg(6L)
+        repeat(5_000) { case ->
+            val maxWidth = 200 + random.next(900)
+            val spacing = random.next(20)
+            val natural = List(random.next(16)) { 20 + random.next(maxWidth + 100) }
+            val rows = JustifiedRows.layout(natural, maxWidth, spacing)
+            val why = "slučaj $case: $maxWidth/$spacing/$natural"
+            assertEquals("$why: redosled ili broj", natural.indices.toList(), rows.flatten().map { it.first })
+            rows.forEach { row ->
+                assertEquals("$why: red ne dodiruje obe margine", maxWidth, row.sumOf { it.second } + spacing * (row.size - 1))
+                row.forEach { (i, w) -> assertTrue("$why: tekst sečen", w >= minOf(natural[i], maxWidth)) }
+            }
+            // Red se prelama tek kad sledeći čip ne staje.
+            rows.zipWithNext().forEach { (row, next) ->
+                val used = row.sumOf { minOf(natural[it.first], maxWidth) } + spacing * (row.size - 1)
+                assertTrue("$why: prelom pre vremena", used + spacing + minOf(natural[next.first().first], maxWidth) > maxWidth)
+            }
         }
     }
 }

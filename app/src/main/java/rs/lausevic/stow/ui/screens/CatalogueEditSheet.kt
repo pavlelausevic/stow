@@ -21,9 +21,7 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,7 +35,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -58,7 +55,7 @@ import rs.lausevic.stow.data.model.QuantityRule
 import rs.lausevic.stow.data.model.QuantityRuleColumns
 import rs.lausevic.stow.ui.components.StowSheet
 import rs.lausevic.stow.ui.components.ButtonStyle
-import rs.lausevic.stow.ui.components.FieldBox
+import rs.lausevic.stow.ui.components.StowTextField
 import rs.lausevic.stow.ui.components.ItemGroup
 import rs.lausevic.stow.ui.components.ItemTitle
 import rs.lausevic.stow.ui.components.MicroLabel
@@ -372,18 +369,5 @@ private fun rememberPhoto(
 }
 
 @Composable
-private fun SheetTextField(label: String, value: String, onValueChange: (String) -> Unit) {
-    val c = StowTheme.state
-    FieldBox(label = label, modifier = Modifier.fillMaxWidth()) {
-        BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
-            textStyle = LocalTextStyle.current.merge(
-                MaterialTheme.typography.titleSmall.copy(color = MaterialTheme.colorScheme.onSurface),
-            ),
-            singleLine = true,
-            cursorBrush = SolidColor(c.accent),
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
-}
+private fun SheetTextField(label: String, value: String, onValueChange: (String) -> Unit) =
+    StowTextField(label = label, value = value, onValueChange = onValueChange)
