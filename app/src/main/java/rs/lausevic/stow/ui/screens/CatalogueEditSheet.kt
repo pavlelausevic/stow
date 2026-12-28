@@ -224,11 +224,11 @@ fun CatalogueEditSheet(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(
+                // Ceo red (slicica i tekst) bira sliku, ne samo slicica.
+                Row(
                     Modifier
-                        .size(72.dp)
+                        .weight(1f)
                         .clip(StowShapes.field)
-                        .background(c.surface2)
                         .clickable {
                             picker.launch(
                                 PickVisualMediaRequest(
@@ -236,31 +236,40 @@ fun CatalogueEditSheet(
                                 ),
                             )
                         },
-                    contentAlignment = Alignment.Center,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    val bitmap = rememberPhoto(photos, photoPath)
-                    if (bitmap != null) {
-                        Image(
-                            bitmap = bitmap,
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    } else {
-                        Text("+", style = MaterialTheme.typography.headlineSmall, color = c.muted)
+                    Box(
+                        Modifier
+                            .size(72.dp)
+                            .clip(StowShapes.field)
+                            .background(c.surface2),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        val bitmap = rememberPhoto(photos, photoPath)
+                        if (bitmap != null) {
+                            Image(
+                                bitmap = bitmap,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        } else {
+                            Text("+", style = MaterialTheme.typography.headlineSmall, color = c.muted)
+                        }
                     }
-                }
-                Column(Modifier.weight(1f)) {
-                    MicroLabel(stringResource(R.string.catalogue_field_photo))
-                    Text(
-                        text = stringResource(
-                            if (photoPath == null) R.string.catalogue_photo_add
-                            else R.string.catalogue_photo_replace,
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = c.ink2,
-                        modifier = Modifier.padding(top = 3.dp),
-                    )
+                    Column(Modifier.weight(1f)) {
+                        MicroLabel(stringResource(R.string.catalogue_field_photo))
+                        Text(
+                            text = stringResource(
+                                if (photoPath == null) R.string.catalogue_photo_add
+                                else R.string.catalogue_photo_replace,
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = c.ink2,
+                            modifier = Modifier.padding(top = 3.dp),
+                        )
+                    }
                 }
                 if (photoPath != null) {
                     MicroLabel(
