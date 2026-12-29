@@ -16,6 +16,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import rs.lausevic.stow.domain.TripEdit
 import rs.lausevic.stow.data.SettingsStore
 import rs.lausevic.stow.data.db.StowDatabase
 import rs.lausevic.stow.data.model.Accommodation
@@ -255,15 +256,54 @@ class SeedAndTransferTest {
         suspend fun socks() = trips.items(tripId).first { it.catalogItemId == socksId }.quantityCount
         assertEquals(10, socks())
 
-        trips.editTrip(tripId, "Dugo", null, start, start + 3, recalculate = true)
+        trips.editTrip(tripId, "Dugo", null, start, start + 3, recalculate = TripEdit.Recalculation.AUTOMATIC)
         val shortCount = socks()
         assertTrue("kratko putovanje: po noći, ne 10 (bilo $shortCount)", shortCount != null && shortCount < 10)
 
         val socksRow = trips.items(tripId).first { it.catalogItemId == socksId }.id
         val change = trips.recalculationFor(tripId, start, start + 20).single { it.itemId == socksRow }
         assertEquals("pitanje pre čuvanja pokazuje istu promenu", shortCount to 10, change.from to change.to)
-        trips.editTrip(tripId, "Dugo", null, start, start + 20, recalculate = true)
+        trips.editTrip(tripId, "Dugo", null, start, start + 20, recalculate = TripEdit.Recalculation.AUTOMATIC)
         assertEquals("opet preko dve nedelje", 10, socks())
+    }
+
+    @Test
+    fun `Q1-Q6 ten socks can become twelve, and only an explicit choice takes them back`() = runBlocking {
+        applySeed()
+        val start = LocalDate.of(2026, 9, 12).toEpochDay()
+        val tripId = composer.compose(
+            TripComposer.Request("Dugo", null, start, start + 14, Accommodation.APARTMENT, emptyList()),
+        )
+        val socksId = db.catalogDao().bySeedKey("socks")!!.id
+        suspend fun socks(trip: Long = tripId) = trips.items(trip).first { it.catalogItemId == socksId }
+        val row = socks().id
+
+        repeat(2) { trips.stepQuantity(row, 1) }
+        assertEquals(12 to true, socks().let { it.quantityCount to it.quantityManual })
+        assertEquals(10, trips.suggestedQuantity(row))
+
+        val copy = trips.createFromTrip(tripId, "Kopija", null, start, start + 3)
+        assertEquals(12 to true, socks(copy).let { it.quantityCount to it.quantityManual })
+
+        trips.editTrip(tripId, "Dugo 2", null, start, start + 14, TripEdit.Recalculation.AUTOMATIC)
+        assertTrue("isti broj noći ne pita", trips.recalculationFor(tripId, start, start + 14).isEmpty())
+        assertTrue(trips.recalculationFor(tripId, start, start + 3).single { it.itemId == row }.manual)
+        trips.editTrip(tripId, "Dugo", null, start, start + 3, TripEdit.Recalculation.AUTOMATIC)
+        assertEquals(12 to true, socks().let { it.quantityCount to it.quantityManual })
+
+        val backup = transfer.export()
+        val fresh = Room.inMemoryDatabaseBuilder(context, StowDatabase::class.java).allowMainThreadQueries().build()
+        TransferRepository(fresh.catalogDao(), fresh.travellerDao(), fresh.defaultsDao(), fresh.tripDao(), fresh)
+            .import(backup)
+        val restored = fresh.tripDao().allItems().first { it.uuid == socks().uuid }
+        assertEquals("ručna količina putuje u izvozu", 12 to true, restored.quantityCount to restored.quantityManual)
+        fresh.close()
+        trips.resetQuantity(row)
+        assertEquals(4 to false, socks().let { it.quantityCount to it.quantityManual })
+        trips.stepQuantity(row, -1)
+
+        trips.editTrip(tripId, "Dugo", null, start, start + 6, TripEdit.Recalculation.ALL)
+        assertEquals(7 to false, socks().let { it.quantityCount to it.quantityManual })
     }
 
     @Test

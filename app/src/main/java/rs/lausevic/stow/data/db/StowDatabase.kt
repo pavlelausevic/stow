@@ -26,7 +26,7 @@ import androidx.room.TypeConverters
         TripSectionEntity::class,
         TripItemEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -107,6 +107,13 @@ abstract class StowDatabase : RoomDatabase() {
             }
         }
 
+        /** 4 → 5: ručno podešena količina na stavci putovanja. */
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE trip_item ADD COLUMN quantityManual INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         fun build(context: Context): StowDatabase =
             Room.databaseBuilder(context.applicationContext, StowDatabase::class.java, NAME)
                 // Strani ključevi nisu ukras: TripItem.catalogItemId je SET_NULL, pa
@@ -114,7 +121,7 @@ abstract class StowDatabase : RoomDatabase() {
                 // Room sam uključuje `PRAGMA foreign_keys` čim neki entitet ima strani
                 // ključ, pa zaseban callback za to ne treba.
                 .setJournalMode(JournalMode.WRITE_AHEAD_LOGGING)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                 .build()
     }
 }

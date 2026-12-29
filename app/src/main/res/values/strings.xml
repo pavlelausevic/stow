@@ -352,4 +352,15 @@
         <item quantity="one">The count changes for %1$d item. Nothing else on the list is touched.</item>
         <item quantity="other">The count changes for %1$d items. Nothing else on the list is touched.</item>
     </plurals>
+    <string name="quantity_manual">set by hand</string>
+    <string name="quantity_change">Change quantity of %1$s</string>
+    <string name="quantity_suggested">Suggested: %1$d</string>
+    <string name="quantity_reset">Back to suggested</string>
+    <string name="recalc_yes_keep_manual">Recalculate, keep mine</string>
+    <string name="recalc_all">Recalculate all</string>
+    <string name="recalc_replace_manual">Use suggested</string>
+    <plurals name="recalc_manual_body">
+        <item quantity="one">%1$d quantity you set by hand would change too.</item>
+        <item quantity="other">%1$d quantities you set by hand would change too.</item>
+    </plurals>
 </resources>

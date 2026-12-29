@@ -98,7 +98,7 @@ class TripRulesPropertyTest {
             ruleType = type, rulePer = per, rulePlus = plus, ruleCap = cap,
             ruleId = if (random.next(2) == 0) null else "core",
         )
-        val count = TripEdit.recalculate(listOf(item.copy(quantityCount = -1)), nights).firstOrNull()?.to
+        val count = TripEdit.recalculate(listOf(item.copy(quantityCount = -1)), nights, nights).firstOrNull()?.to
         return item.copy(quantityCount = if (type == RuleType.FIXED) per else count)
     }
 
@@ -112,7 +112,7 @@ class TripRulesPropertyTest {
             val items = List(1 + random.next(15)) { randomItem(random, it.toLong(), before) }
             val why = "seme $seedValue, slučaj $case: $before→$after"
 
-            val changes = TripEdit.recalculate(items, after)
+            val changes = TripEdit.recalculate(items, before, after)
             val byId = items.associateBy { it.id }
             assertTrue(
                 "$why: menja stavku koja ne zavisi od noći",
@@ -124,9 +124,54 @@ class TripRulesPropertyTest {
             val updated = TripEdit.apply(items, changes, after, now = 99)
             assertEquals(changes.size, updated.size)
             val merged = items.map { item -> updated.firstOrNull { it.id == item.id } ?: item }
-            assertTrue("$why: drugi prolaz nešto menja", TripEdit.recalculate(merged, after).isEmpty())
+            assertTrue("$why: drugi prolaz nešto menja", TripEdit.recalculate(merged, after, after).isEmpty())
             updated.forEach { item ->
                 assertEquals(byId.getValue(item.id).copy(quantityCount = item.quantityCount, ruleArgs = item.ruleArgs, updatedAt = 99), item)
+            }
+        }
+    }
+
+    @Test
+    fun `Q1-Q5 a hand-set quantity survives everything but an explicit choice`() {
+        val seedValue = 29L
+        val random = Lcg(seedValue)
+        repeat(5_000) { case ->
+            var nights = if (random.next(6) == 0) null else 1 + random.next(30)
+            val original = randomItem(random, 1, nights)
+            var item = original
+            repeat(1 + random.next(8)) { turn ->
+                val suggested = TripEdit.suggested(item, null, nights)
+                val why = "seme $seedValue, slučaj $case, korak $turn: $item, noći $nights"
+                when (random.next(3)) {
+                    0 -> {
+                        val delta = if (random.next(2) == 0) 1 else -1
+                        val next = TripEdit.step(item, delta, suggested, 5)
+                        if (next != item) {
+                            assertEquals(why, (item.quantityCount ?: 1) + delta, next.quantityCount)
+                            assertEquals(why, next.quantityCount != suggested, next.quantityManual)
+                        }
+                        assertTrue(why, next.quantityCount == null || next.quantityCount!! >= 1)
+                        item = next
+                    }
+                    1 -> {
+                        item = TripEdit.reset(item, suggested, 5)
+                        assertEquals(why, suggested, item.quantityCount)
+                        assertTrue(why, !item.quantityManual)
+                    }
+                    else -> {
+                        val after = if (random.next(6) == 0) null else 1 + random.next(30)
+                        val changes = TripEdit.recalculate(listOf(item), nights, after)
+                        if (after == nights && item.quantityManual) assertTrue("$why: pita bez promene noći", changes.isEmpty())
+                        val choice = TripEdit.Recalculation.entries[random.next(3)]
+                        val updated = TripEdit.apply(listOf(item), changes, after, 5, choice).singleOrNull()
+                        if (item.quantityManual && choice != TripEdit.Recalculation.ALL) {
+                            assertEquals("$why: ručni broj pregažen", null, updated)
+                        }
+                        if (updated != null) assertTrue(why, !updated.quantityManual)
+                        item = updated ?: item
+                        nights = after
+                    }
+                }
             }
         }
     }

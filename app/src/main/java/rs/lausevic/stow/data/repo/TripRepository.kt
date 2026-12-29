@@ -109,8 +109,7 @@ class TripRepository(
             )
             tripDao.itemsInSection(section.id).forEach { item ->
                 val rule = item.ruleColumns()
-                tripDao.insertItem(
-                    buildItem(
+                val copy = buildItem(
                         sectionId = newSectionId,
                         catalogItemId = item.catalogItemId,
                         title = item.title,
@@ -125,7 +124,14 @@ class TripRepository(
                         assigneeId = item.assigneeId,
                         seedKey = item.seedKey,
                         ruleKey = seedKeys.keyOf(item),
-                    ),
+                    )
+                // Ručni broj je korisnikov izbor i prelazi u kopiju.
+                tripDao.insertItem(
+                    if (item.quantityManual) {
+                        copy.copy(quantityCount = item.quantityCount, quantityManual = true)
+                    } else {
+                        copy
+                    },
                 )
                 item.catalogItemId?.let { catalogDao.recordUse(it) }
             }
@@ -294,7 +300,7 @@ class TripRepository(
 
     /**
      * Izmena naziva, odredišta i datuma. Lista se ne pravi ponovo; broj komada po noći se
-     * menja samo ako je [recalculate] `true` (korisnik je potvrdio).
+     * menja samo onoliko koliko je korisnik potvrdio ([recalculate]).
      */
     suspend fun editTrip(
         tripId: Long,
@@ -302,7 +308,7 @@ class TripRepository(
         destination: String?,
         startDate: Long?,
         endDate: Long?,
-        recalculate: Boolean,
+        recalculate: TripEdit.Recalculation,
     ) = database.withTransaction {
         val trip = tripDao.byId(tripId) ?: return@withTransaction
         val now = System.currentTimeMillis()
@@ -315,19 +321,43 @@ class TripRepository(
                 updatedAt = now,
             ),
         )
-        if (recalculate) {
+        if (recalculate != TripEdit.Recalculation.NONE) {
             val nights = nightsBetween(startDate, endDate)
             val items = tripDao.items(tripId)
             val seedKeys = catalogSeedKeys()
-            val changes = TripEdit.recalculate(items, nights) { seedKeys.keyOf(it) }
-            tripDao.updateItems(TripEdit.apply(items, changes, nights, now))
+            val changes = TripEdit.recalculate(items, trip.nights(), nights) { seedKeys.keyOf(it) }
+            tripDao.updateItems(TripEdit.apply(items, changes, nights, now, recalculate))
         }
     }
 
     /** Koliko stavki bi promenilo broj za nove datume — pitanje pre čuvanja izmene. */
     suspend fun recalculationFor(tripId: Long, startDate: Long?, endDate: Long?): List<TripEdit.Change> {
         val seedKeys = catalogSeedKeys()
-        return TripEdit.recalculate(tripDao.items(tripId), nightsBetween(startDate, endDate)) { seedKeys.keyOf(it) }
+        val oldNights = tripDao.byId(tripId)?.nights()
+        return TripEdit.recalculate(tripDao.items(tripId), oldNights, nightsBetween(startDate, endDate)) {
+            seedKeys.keyOf(it)
+        }
+    }
+
+    private fun TripEntity.nights(): Int? = nightsBetween(startDate, endDate)
+
+    /** Predloženi broj komada stavke, za list količine. */
+    suspend fun suggestedQuantity(itemId: Long): Int? {
+        val item = tripDao.itemById(itemId) ?: return null
+        val trip = tripDao.sectionById(item.tripSectionId)?.let { tripDao.byId(it.tripId) } ?: return null
+        return TripEdit.suggested(item, catalogSeedKeys().keyOf(item), trip.nights())
+    }
+
+    /** Ručni korak količine; u transakciji, da brzi dodiri ne računaju od starog broja. */
+    suspend fun stepQuantity(itemId: Long, delta: Int) = database.withTransaction {
+        val item = tripDao.itemById(itemId) ?: return@withTransaction
+        val next = TripEdit.step(item, delta, suggestedQuantity(itemId), System.currentTimeMillis())
+        if (next != item) tripDao.updateItem(next)
+    }
+
+    suspend fun resetQuantity(itemId: Long) = database.withTransaction {
+        val item = tripDao.itemById(itemId) ?: return@withTransaction
+        tripDao.updateItem(TripEdit.reset(item, suggestedQuantity(itemId), System.currentTimeMillis()))
     }
 
     /** Seed ključ stavke kataloga po ID-u; stavka putovanja bez kataloga daje svoj. */

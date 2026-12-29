@@ -40,7 +40,8 @@ class MigrationTest {
         }
 
         val db = helper.runMigrationsAndValidate(
-            DB, 4, true, StowDatabase.MIGRATION_1_2, StowDatabase.MIGRATION_2_3, StowDatabase.MIGRATION_3_4,
+            DB, 5, true, StowDatabase.MIGRATION_1_2, StowDatabase.MIGRATION_2_3, StowDatabase.MIGRATION_3_4,
+            StowDatabase.MIGRATION_4_5,
         )
 
         db.query("SELECT name, timesUsed, seedKey, userEdited FROM catalog_item").use { c ->
@@ -136,6 +137,37 @@ class MigrationTest {
         }
         db.query("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'template%'").use { c ->
             assertEquals("šabloni su uklonjeni", 0, c.count)
+        }
+    }
+
+    @Test
+    fun `version 4 trip items keep their quantity and start as not set by hand`() {
+        helper.createDatabase(DB, 4).apply {
+            execSQL(
+                "INSERT INTO trip (id, uuid, name, accommodation, mode, createdAt, isArchived, updatedAt) " +
+                    "VALUES (1, 'tr1', 'Split', 'HOTEL', 'PACKING', 1, 0, 1)",
+            )
+            execSQL(
+                "INSERT INTO trip_section (id, uuid, tripId, title, phase, sortOrder, updatedAt) " +
+                    "VALUES (1, 's1', 1, 'Odeća', 'PACKING', 0, 1)",
+            )
+            execSQL(
+                """
+                INSERT INTO trip_item (id, uuid, tripSectionId, title, kind, quantityCount, ruleType, bag,
+                    packStatus, isReturned, sortOrder, updatedAt)
+                VALUES (1, 'i1', 1, 'Čarape', 'ITEM', 10, 'FIXED', 'CHECKED', 'PACKED', 0, 0, 1)
+                """.trimIndent(),
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(DB, 5, true, StowDatabase.MIGRATION_4_5)
+
+        db.query("SELECT quantityCount, quantityManual, packStatus FROM trip_item").use { c ->
+            c.moveToFirst()
+            assertEquals(10, c.getInt(0))
+            assertEquals(0, c.getInt(1))
+            assertEquals("PACKED", c.getString(2))
         }
     }
 

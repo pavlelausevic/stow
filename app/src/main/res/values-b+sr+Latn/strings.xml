@@ -360,4 +360,16 @@
         <item quantity="few">Broj komada se menja za %1$d stavke. Ništa drugo na listi se ne dira.</item>
         <item quantity="other">Broj komada se menja za %1$d stavki. Ništa drugo na listi se ne dira.</item>
     </plurals>
+    <string name="quantity_manual">ručno</string>
+    <string name="quantity_change">Promeni količinu: %1$s</string>
+    <string name="quantity_suggested">Predloženo: %1$d</string>
+    <string name="quantity_reset">Vrati na predloženo</string>
+    <string name="recalc_yes_keep_manual">Preračunaj, moje ostaju</string>
+    <string name="recalc_all">Preračunaj sve</string>
+    <string name="recalc_replace_manual">Uzmi predloženo</string>
+    <plurals name="recalc_manual_body">
+        <item quantity="one">Menja se i %1$d količina koju si ručno podesio.</item>
+        <item quantity="few">Menjaju se i %1$d količine koje si ručno podesio.</item>
+        <item quantity="other">Menja se i %1$d količina koje si ručno podesio.</item>
+    </plurals>
 </resources>

@@ -47,9 +47,22 @@ Tests: `TripRulesPropertyTest` (`E1`–`E3`), `DatabaseTest`.
 | Id | Situation | Expected |
 |---|---|---|
 | E1 | Name or destination changed | Saved; nothing on the list changes |
-| E2 | Dates changed and some per-night quantities would change | Asked first: recalculate or keep. Only items with a per-night rule change; nothing is added or removed |
+| E2 | Dates changed and some per-night quantities would change | Asked first: recalculate or keep (hand-set numbers: Q3). Only items with a per-night rule change; nothing is added or removed |
 | E3 | Recalculated twice for the same nights | The second pass changes nothing |
 | E4 | A 14+ night trip shortened below 14, or the other way | Underwear and socks follow D9 again: per night below, 10 from 14 |
+
+## Quantity set by hand
+
+Tests: `TripRulesPropertyTest` (`Q1`–`Q5`), `SeedAndTransferTest` (`Q1`–`Q6`), `MigrationTest`.
+
+| Id | Situation | Expected |
+|---|---|---|
+| Q1 | "+" or "−" on an item (not a task), on a trip being packed | The number changes by one, between 1 and 99; above the suggested number too; an item with no number starts at 1 |
+| Q2 | The number differs from the suggested one | The row says it was set by hand instead of the per-night rule; "Back to suggested" removes it. Equal to the suggested number: not set by hand |
+| Q3 | The number of nights changes so the suggestion for a hand-set item changes | Asked: recalculate the others and keep mine, recalculate all, or keep everything. Only hand-set items affected: use suggested, or keep |
+| Q4 | Edit that does not change the number of nights | No question about hand-set items |
+| Q5 | Dates removed | A hand-set number stays |
+| Q6 | Trip copied, or exported and imported | The number and the "by hand" mark go with it |
 
 ## Calendar under the nights field
 

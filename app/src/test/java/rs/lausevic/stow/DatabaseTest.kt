@@ -16,6 +16,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import rs.lausevic.stow.domain.TripEdit
 import rs.lausevic.stow.data.db.CatalogItemEntity
 import rs.lausevic.stow.data.db.StowDatabase
 import rs.lausevic.stow.data.SettingsStore
@@ -475,12 +476,12 @@ class DatabaseTest {
         val changes = trips.recalculationFor(tripId, trip.startDate, trip.startDate!! + 6)
         assertEquals(listOf(4 to 7), changes.map { it.from to it.to })
 
-        trips.editTrip(tripId, " Split 2 ", "", trip.startDate, trip.startDate!! + 6, recalculate = false)
+        trips.editTrip(tripId, " Split 2 ", "", trip.startDate, trip.startDate!! + 6, recalculate = TripEdit.Recalculation.NONE)
         assertEquals("Zadrži", 4, count("Čarape"))
         assertEquals("Split 2", trips.byId(tripId)!!.name)
         assertNull("prazno odredište je bez odredišta", trips.byId(tripId)!!.destination)
 
-        trips.editTrip(tripId, "Split 2", null, trip.startDate, trip.startDate!! + 6, recalculate = true)
+        trips.editTrip(tripId, "Split 2", null, trip.startDate, trip.startDate!! + 6, recalculate = TripEdit.Recalculation.AUTOMATIC)
         assertEquals("Preračunaj", 7, count("Čarape"))
         assertEquals(1, count("Pasoš"))
         assertEquals("ništa nije dodato ni uklonjeno", 2, trips.items(tripId).size)

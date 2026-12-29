@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -83,6 +84,7 @@ internal fun TripItemList(
     onExplain: (TripItemEntity) -> Unit,
     onMarkToBuy: (TripItemEntity) -> Unit,
     onAssign: (TripItemEntity) -> Unit,
+    onQuantity: (TripItemEntity) -> Unit,
     onReorder: (Long, List<Long>) -> Unit,
 ) {
     val travellerNames = remember(travellers) { travellers.associate { it.id to it.name } }
@@ -148,6 +150,7 @@ internal fun TripItemList(
                                 onExplain = { onExplain(item) },
                                 onMarkToBuy = { onMarkToBuy(item) },
                                 onAssign = { onAssign(item) },
+                                onQuantity = if (returning) null else ({ onQuantity(item) }),
                             )
                             if (index != group.items.lastIndex) RowDivider()
                         }
@@ -261,6 +264,7 @@ private fun TripItemRow(
     onExplain: () -> Unit,
     onMarkToBuy: () -> Unit,
     onAssign: () -> Unit,
+    onQuantity: (() -> Unit)? = null,
 ) {
     val c = StowTheme.state
     val done = if (returning) item.isReturned else item.packStatus == PackStatus.PACKED
@@ -298,7 +302,7 @@ private fun TripItemRow(
 
             val meta = buildList {
                 if (item.kind == ItemKind.ITEM) bagLabel(item)?.let(::add)
-                quantityLabel(item)?.let(::add)
+                if (item.quantityManual) add(stringResource(R.string.quantity_manual)) else quantityLabel(item)?.let(::add)
             }
             // „Zašto je ovo ovde?" je nekad bila pilula ispod svakog generisanog reda i
             // trošila je celu liniju na svakoj stavci. Objašnjenje sada visi o samom
@@ -350,12 +354,26 @@ private fun TripItemRow(
                 TravellerChip(travellerName)
             }
         }
-        if (item.quantityCount != null && item.quantityCount > 1) {
-            Text(
-                text = item.quantityCount.toString(),
-                style = MaterialTheme.typography.titleMedium,
-                color = c.ink2,
-            )
+        val count = item.quantityCount
+        if (onQuantity != null && dragHandle == null && item.kind == ItemKind.ITEM) {
+            // Broj je dugme i kad je jedan ili ga nema, inače se nema gde dodati drugi komad.
+            val quantityDescription = stringResource(R.string.quantity_change, item.title)
+            Box(
+                Modifier
+                    .defaultMinSize(minWidth = 44.dp, minHeight = 36.dp)
+                    .clip(StowShapes.pill)
+                    .semantics { contentDescription = quantityDescription }
+                    .clickable(onClick = onQuantity),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = count?.toString() ?: "+",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (count != null && count > 1) c.ink2 else c.muted,
+                )
+            }
+        } else if (count != null && count > 1) {
+            Text(text = count.toString(), style = MaterialTheme.typography.titleMedium, color = c.ink2)
         }
         if (dragHandle != null) {
             Box(

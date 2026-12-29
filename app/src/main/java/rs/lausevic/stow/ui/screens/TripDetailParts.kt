@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import rs.lausevic.stow.data.db.TravellerEntity
 import rs.lausevic.stow.data.model.GroupBy
+import rs.lausevic.stow.domain.TripEdit
+import rs.lausevic.stow.ui.components.ButtonStyle
 import rs.lausevic.stow.ui.components.ItemGroup
 import rs.lausevic.stow.ui.components.RowDivider
 import rs.lausevic.stow.ui.components.SegmentedControl
@@ -169,6 +171,76 @@ internal fun WhyIsThisHereSheet(
                 color = c.muted,
             )
         }
+        StowButton(
+            text = stringResource(R.string.action_ok),
+            onClick = onDismiss,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+/**
+ * Ručna količina jedne stavke. Svaki dodir se odmah upisuje; "Vrati na predloženo" radi
+ * samo dok je broj ručni.
+ */
+@Composable
+internal fun QuantitySheet(
+    item: TripItemEntity,
+    suggested: Int?,
+    onStep: (Int) -> Unit,
+    onReset: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val c = StowTheme.state
+    StowSheet(onDismiss = onDismiss, spacing = 14.dp) {
+        Text(
+            item.title,
+            style = MaterialTheme.typography.headlineSmall,
+            modifier = Modifier.fillMaxWidth(),
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            StowButton(
+                text = "−",
+                onClick = { onStep(-1) },
+                style = ButtonStyle.GHOST,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                (item.quantityCount ?: TripEdit.MIN_QUANTITY).toString(),
+                style = MaterialTheme.typography.headlineMedium,
+                modifier = Modifier.weight(1f),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
+            StowButton(
+                text = "+",
+                onClick = { onStep(1) },
+                style = ButtonStyle.GHOST,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        val note = listOfNotNull(
+            if (item.quantityManual) stringResource(R.string.quantity_manual) else null,
+            suggested?.let { stringResource(R.string.quantity_suggested, it) },
+        )
+        // Red i dugme stoje uvek (dugme sivo dok broj nije ručni): list je vezan za dno, pa bi
+        // njihovo pojavljivanje posle prvog dodira pomerilo "+" ispod prsta.
+        MicroLabel(
+            note.joinToString(" · ").ifEmpty { " " },
+            Modifier.align(Alignment.CenterHorizontally),
+            color = c.muted,
+        )
+        StowButton(
+            text = stringResource(R.string.quantity_reset),
+            onClick = onReset,
+            style = ButtonStyle.GHOST,
+            enabled = item.quantityManual,
+            modifier = Modifier.fillMaxWidth(),
+        )
         StowButton(
             text = stringResource(R.string.action_ok),
             onClick = onDismiss,

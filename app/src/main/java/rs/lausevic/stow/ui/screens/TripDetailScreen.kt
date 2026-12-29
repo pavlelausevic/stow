@@ -42,6 +42,7 @@ import rs.lausevic.stow.data.repo.TripRepository
 import rs.lausevic.stow.domain.ReturnList
 import rs.lausevic.stow.domain.TextMatching
 import rs.lausevic.stow.domain.TripBack
+import rs.lausevic.stow.domain.TripEdit
 import rs.lausevic.stow.ui.components.ButtonStyle
 import rs.lausevic.stow.ui.components.Choice
 import rs.lausevic.stow.ui.components.ChoiceDialog
@@ -82,12 +83,13 @@ fun TripDetailScreen(
 
     var filter by rememberSaveable { mutableStateOf(ItemFilter.ALL) }
     var explaining by remember { mutableStateOf<TripItemEntity?>(null) }
+    var counting by rememberSaveable { mutableStateOf<Long?>(null) }
     var exporting by rememberSaveable { mutableStateOf(false) }
     var options by rememberSaveable { mutableStateOf(false) }
     var editing by rememberSaveable { mutableStateOf(false) }
     var copying by rememberSaveable { mutableStateOf(false) }
     // Preživi okretanje ekrana: list izmene je već zatvoren, pitanje o preračunu čeka.
-    var pendingEdit by rememberSaveable { mutableStateOf<Pair<TripForm, Int>?>(null) }
+    var pendingEdit by rememberSaveable { mutableStateOf<Triple<TripForm, Int, Int>?>(null) }
     val activities by remember { container.defaults.observeActivities() }.collectAsState(initial = emptyList())
     var searching by rememberSaveable { mutableStateOf(false) }
     var adding by rememberSaveable { mutableStateOf(false) }
@@ -308,6 +310,7 @@ fun TripDetailScreen(
                             }
                         },
                         onAssign = { assigning = it },
+                        onQuantity = { counting = it.id },
                         onReorder = { sectionId, orderedIds ->
                             scope.launch { container.trips.reorderItems(sectionId, orderedIds) }
                         },
@@ -396,6 +399,18 @@ fun TripDetailScreen(
     }
 
 
+    items.firstOrNull { it.id == counting }?.let { item ->
+        var suggested by remember(item.id, nights) { mutableStateOf<Int?>(null) }
+        LaunchedEffect(item.id, nights) { suggested = container.trips.suggestedQuantity(item.id) }
+        QuantitySheet(
+            item = item,
+            suggested = suggested,
+            onStep = { delta -> scope.launch { container.trips.stepQuantity(item.id, delta) } },
+            onReset = { scope.launch { container.trips.resetQuantity(item.id) } },
+            onDismiss = { counting = null },
+        )
+    }
+
     if (adding) {
         TripAddSheet(
             container = container,
@@ -456,10 +471,11 @@ fun TripDetailScreen(
                     val changes = container.trips.recalculationFor(tripId, form.startDate, form.endDate)
                     if (changes.isEmpty()) {
                         container.trips.editTrip(
-                            tripId, form.name, form.destination, form.startDate, form.endDate, recalculate = false,
+                            tripId, form.name, form.destination, form.startDate, form.endDate,
+                            TripEdit.Recalculation.NONE,
                         )
                     } else {
-                        pendingEdit = form to changes.size
+                        pendingEdit = Triple(form, changes.count { !it.manual }, changes.count { it.manual })
                     }
                 }
             },
@@ -467,8 +483,8 @@ fun TripDetailScreen(
         )
     }
 
-    pendingEdit?.let { (form, count) ->
-        fun finish(recalculate: Boolean) {
+    pendingEdit?.let { (form, automatic, manual) ->
+        fun finish(recalculate: TripEdit.Recalculation) {
             pendingEdit = null
             scope.launch {
                 container.trips.editTrip(
@@ -476,13 +492,24 @@ fun TripDetailScreen(
                 )
             }
         }
+        val body = buildList {
+            if (automatic > 0) add(pluralStringResource(R.plurals.recalc_body, automatic, automatic))
+            if (manual > 0) add(pluralStringResource(R.plurals.recalc_manual_body, manual, manual))
+        }.joinToString(" ")
         ChoiceDialog(
             title = stringResource(R.string.recalc_title),
-            body = pluralStringResource(R.plurals.recalc_body, count, count),
-            choices = listOf(
-                Choice(stringResource(R.string.recalc_yes), ButtonStyle.INK) { finish(true) },
-                Choice(stringResource(R.string.recalc_no), ButtonStyle.GHOST) { finish(false) },
-            ),
+            body = body,
+            choices = buildList {
+                if (automatic > 0) {
+                    val label = if (manual > 0) R.string.recalc_yes_keep_manual else R.string.recalc_yes
+                    add(Choice(stringResource(label), ButtonStyle.INK) { finish(TripEdit.Recalculation.AUTOMATIC) })
+                }
+                if (manual > 0) {
+                    val label = if (automatic > 0) R.string.recalc_all else R.string.recalc_replace_manual
+                    add(Choice(stringResource(label), ButtonStyle.GHOST) { finish(TripEdit.Recalculation.ALL) })
+                }
+                add(Choice(stringResource(R.string.recalc_no), ButtonStyle.GHOST) { finish(TripEdit.Recalculation.NONE) })
+            },
             // Izmena je već potvrđena; ostaje samo izbor za količine, pa dodir van ne odlučuje.
             onDismiss = {},
         )

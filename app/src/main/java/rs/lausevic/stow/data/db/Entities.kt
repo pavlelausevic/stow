@@ -273,6 +273,8 @@ data class TripItemEntity(
     val kind: ItemKind = ItemKind.ITEM,
     /** Razrešen broj komada, ili `null` kad broj nema smisla. */
     val quantityCount: Int? = null,
+    /** Broj je korisnik sam podesio: prikazuje se kao ručni i preračun noći ga ne menja bez pitanja. */
+    val quantityManual: Boolean = false,
     /*
      * Pravilo se zamrzava uz stavku, ali se NE upisuje kao tekst: tekst bi zamrznuo i
      * jezik, pa bi "1 po noći, +1" ostalo na srpskom i posle prebacivanja na engleski.

@@ -107,6 +107,7 @@ class TransferRepository(
                     note = item.note,
                     kind = item.kind.name,
                     quantityCount = item.quantityCount,
+                    quantityManual = item.quantityManual,
                     ruleType = item.ruleType.name,
                     rulePer = item.rulePer,
                     rulePlus = item.rulePlus,
