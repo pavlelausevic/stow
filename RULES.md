@@ -39,6 +39,7 @@ Tests: `DatabaseTest` (`A1`).
 |---|---|---|
 | A1 | A catalogue item that is already on the trip is added again (typed or tapped) | Nothing is added; the sheet says it is already on the trip |
 | A2 | A typed name that is not in the catalogue | Asked whether it goes into the catalogue too; either way it goes on the trip |
+| A3 | A new catalogue item is being named (three letters or more) | Up to three existing items are offered: nearly the same names first, then names containing what was typed. Saving anyway is allowed |
 
 ## Editing a trip
 

@@ -160,7 +160,7 @@ fun CatalogueEditSheet(
     // stavka predlagala samu sebe.
     LaunchedEffect(name, existing) {
         similar = if (existing == null && name.length >= 3) {
-            container.catalog.similarTo(name)
+            container.catalog.alreadyThere(name)
         } else {
             emptyList()
         }

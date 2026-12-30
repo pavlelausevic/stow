@@ -49,6 +49,15 @@ class CatalogRepository(
     }
 
     /**
+     * Upozorenje za NOVU stavku kataloga: najpre skoro isti nazivi ([similarTo]), pa oni koji
+     * uneto sadrže ([matching]). Bez drugog, "Sock" prođe pored "Socks" (sličnost 0,80).
+     */
+    suspend fun alreadyThere(name: String): List<CatalogItemEntity> =
+        (similarTo(name) + matching(name))
+            .distinctBy { it.id }
+            .take(TextMatching.MAX_SUGGESTIONS)
+
+    /**
      * Ista stavka po nazivu (bez dijakritike, razmaka i velikih slova), samo aktivna.
      * Ručni unos na putovanju se vezuje za nju umesto da pravi duplikat u katalogu.
      */

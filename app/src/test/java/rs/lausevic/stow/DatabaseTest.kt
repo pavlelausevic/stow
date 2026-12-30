@@ -489,6 +489,19 @@ class DatabaseTest {
     }
 
     @Test
+    fun `A3 a new catalogue name warns about near and containing names, three at most`() = runBlocking {
+        listOf("Socks", "Punjač", "Cable", "Cable tie", "Spare cable", "Cable bag").forEach { catalogItem(it) }
+        suspend fun names(typed: String) = catalog.alreadyThere(typed).map { it.name }
+
+        assertEquals(listOf("Socks"), names("Sock"))
+        assertEquals(listOf("Punjač"), names("punjacc"))
+        assertEquals(3, names("cab").size)
+        assertEquals("skoro isti naziv ide prvi", "Cable", names("Cable").first())
+        assertTrue(names("Umbrella").isEmpty())
+        assertEquals(names("cab").size, names("cab").toSet().size)
+    }
+
+    @Test
     fun `D10 an empty list creates a trip with no items`() = runBlocking {
         val id = composer.compose(
             TripComposer.Request("Prazno", null, null, null, Accommodation.HOTEL, emptyList(), empty = true),
