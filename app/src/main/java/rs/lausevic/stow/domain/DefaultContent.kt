@@ -2,8 +2,8 @@
 package rs.lausevic.stow.domain
 
 import rs.lausevic.stow.data.model.Accommodation
-import rs.lausevic.stow.data.model.QuantityRule
-import rs.lausevic.stow.data.model.QuantityRule.Companion.resolve
+import rs.lausevic.stow.data.model.QuantityRuleColumns
+import rs.lausevic.stow.data.model.RuleType
 
 /**
  * Grupa podrazumevanog sadržaja. U bazi je `groupKey` (+ `activityId` za aktivnost).
@@ -96,24 +96,17 @@ object DefaultContent {
     }
 
     /**
-     * Broj komada na putovanju. Jedino mesto ovog pravila: pravljenje putovanja i izmena
-     * datuma ga oba zovu, pa se čarape vrate na pravilo po noći kad putovanje skrati.
+     * Seed veš i čarape su do seed verzije 4 bili "po noći, +1, najviše 10"; sada je broj
+     * dana puta + 1, bez granice. Stavka sa tačno starim seed pravilom dobija novo; svako
+     * drugo pravilo je korisnikovo i ostaje. [seedKey] je `null` za izmenjenu stavku.
+     * Jedino mesto ovog pravila: seed, uvoz, kopija i preračun ga zovu.
      */
-    fun quantity(rule: QuantityRule, seedKey: String?, nights: Int?): Int? =
-        (quantityOverride(seedKey, nights) ?: rule).resolve(nights)
+    fun currentRule(rule: QuantityRuleColumns, seedKey: String?): QuantityRuleColumns =
+        if (seedKey in ONE_PER_DAY && rule == OLD_PER_DAY_RULE) PER_DAY_RULE else rule
 
-    /**
-     * Količina koju dužina menja bez obzira na katalog: preko dve nedelje se pere, pa
-     * pravilo po noći ne sme da traži petnaest pari čarapa. Ključ je seed ključ stavke.
-     */
-    fun quantityOverride(seedKey: String?, nights: Int?): QuantityRule? =
-        if (nights != null && nights >= NIGHT_STEPS.last() && seedKey in WASHED_NOT_PACKED) {
-            QuantityRule.Fixed(10)
-        } else {
-            null
-        }
-
-    private val WASHED_NOT_PACKED = setOf("underwear", "socks")
+    private val ONE_PER_DAY = setOf("underwear", "socks")
+    private val OLD_PER_DAY_RULE = QuantityRuleColumns(RuleType.PER_NIGHTS, per = 1, plus = 1, cap = 10)
+    private val PER_DAY_RULE = QuantityRuleColumns(RuleType.PER_NIGHTS, per = 1, plus = 2, cap = null)
 
     // --- ID pravila koje stavka putovanja pamti ---
 

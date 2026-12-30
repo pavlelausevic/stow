@@ -481,8 +481,9 @@ class DatabaseTest {
         assertEquals("Split 2", trips.byId(tripId)!!.name)
         assertNull("prazno odredište je bez odredišta", trips.byId(tripId)!!.destination)
 
-        trips.editTrip(tripId, "Split 2", null, trip.startDate, trip.startDate!! + 6, recalculate = TripEdit.Recalculation.AUTOMATIC)
-        assertEquals("Preračunaj", 7, count("Čarape"))
+        assertTrue("iste noći: ne pita ponovo", trips.recalculationFor(tripId, trip.startDate, trip.startDate!! + 6).isEmpty())
+        trips.editTrip(tripId, "Split 2", null, trip.startDate, trip.startDate!! + 7, recalculate = TripEdit.Recalculation.AUTOMATIC)
+        assertEquals("Preračunaj", 8, count("Čarape"))
         assertEquals(1, count("Pasoš"))
         assertEquals("ništa nije dodato ni uklonjeno", 2, trips.items(tripId).size)
     }

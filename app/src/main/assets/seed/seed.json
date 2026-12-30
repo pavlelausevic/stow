@@ -1,5 +1,5 @@
 {
-  "seedVersion": 3,
+  "seedVersion": 4,
 
   "_comment": "Naziv se cuva dvojezicno i razresava pri citanju dok stavka nosi seedKey i nije izmenjena (userEdited). core=false znaci da stavka ne ulazi uz celu sekciju, nego samo kad je grupa podrazumevanog sadrzaja navede po kljucu. defaults puni grupe podrazumevanog sadrzaja jednom (since = seedVersion koja je grupu uvela); posle toga su korisnikove.",
 
@@ -91,8 +91,8 @@
     {"key": "antibiotic_ointment", "sr": "Antibiotska mast", "en": "Antibiotic ointment", "section": "pharmacy", "bag": "CARRY_ON", "rule": {"type": "FIXED", "per": 1}, "core": false},
     {"key": "aspirin", "sr": "Aspirin", "en": "Aspirin", "section": "pharmacy", "bag": "CARRY_ON", "rule": {"type": "FIXED", "per": 1}, "core": false},
     {"key": "ibuprofen", "sr": "Ibuprofen", "en": "Ibuprofen", "section": "pharmacy", "bag": "CARRY_ON", "rule": {"type": "FIXED", "per": 1}, "core": false},
-    {"key": "underwear", "sr": "Donji veš", "en": "Underwear", "section": "clothing", "bag": "CHECKED", "rule": {"type": "PER_NIGHTS", "per": 1, "plus": 1, "cap": 10}},
-    {"key": "socks", "sr": "Čarape", "en": "Socks", "section": "clothing", "bag": "CHECKED", "rule": {"type": "PER_NIGHTS", "per": 1, "plus": 1, "cap": 10}},
+    {"key": "underwear", "sr": "Donji veš", "en": "Underwear", "section": "clothing", "bag": "CHECKED", "rule": {"type": "PER_NIGHTS", "per": 1, "plus": 2}},
+    {"key": "socks", "sr": "Čarape", "en": "Socks", "section": "clothing", "bag": "CHECKED", "rule": {"type": "PER_NIGHTS", "per": 1, "plus": 2}},
     {"key": "tshirts", "sr": "Majice", "en": "T-shirts", "section": "clothing", "bag": "CHECKED", "rule": {"type": "PER_NIGHTS", "per": 1, "cap": 5}},
     {"key": "trousers", "sr": "Pantalone / farmerke", "en": "Trousers or jeans", "section": "clothing", "bag": "CHECKED", "rule": {"type": "PER_NIGHTS", "per": 4}},
     {"key": "warm_layer", "sr": "Topliji sloj (duks ili fleece)", "en": "Warm layer (hoodie or fleece)", "section": "clothing", "bag": "CHECKED", "rule": {"type": "FIXED", "per": 1}},

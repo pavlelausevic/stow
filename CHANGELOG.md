@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 First version.
 
 ### The app
+- Underwear and socks now default to one per day of the trip plus one spare, with no limit of ten; catalogue items you edited keep their rule, and trips already made change only if you accept the recalculation.
 - The number of pieces of any item on a trip can be raised or lowered by hand, above the suggested number too. A hand-set number is marked as such and a date change does not overwrite it without asking.
 - Catalogue extended from 140 to 164 items after a real trip: peripherals and a phone dock, cold-weather clothing, more pharmacy items, a thermos, prescription glasses, and six more before-leaving tasks. All are opt-in (`core: false`), so default lists are unchanged; `seedVersion` 2 adds them to existing catalogues without touching anything the user edited.
 - Personal catalogue of items and tasks, with fuzzy matching on add so near-duplicates do

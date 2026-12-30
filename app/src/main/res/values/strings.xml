@@ -108,13 +108,14 @@
 
     <!-- Rule explanations -->
     <string name="rule_nights_gte5">Goes on trips of five nights or more.</string>
-    <string name="rule_nights_gte14">Goes on trips of 14 nights or more. Underwear and socks switch to a fixed ten, because past two weeks you wash rather than pack.</string>
+    <string name="rule_nights_gte14">Goes on trips of 14 nights or more.</string>
     <string name="rule_core">On every trip: the Always group.</string>
 
     <!-- Quantity rules -->
     <string name="quantity_per_nights">%1$d per night</string>
     <string name="quantity_per_nights_n">1 per %1$d nights</string>
-    <string name="quantity_plus">, +%1$d</string>
+    <string name="quantity_per_day">%1$d per day</string>
+    <string name="quantity_plus">, %1$d spare</string>
     <string name="quantity_cap">, max %1$d</string>
 
     <!-- Catalogue -->

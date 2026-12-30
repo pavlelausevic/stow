@@ -27,6 +27,7 @@ import rs.lausevic.stow.data.model.Bag
 import rs.lausevic.stow.data.model.ItemKind
 import rs.lausevic.stow.data.model.PackStatus
 import rs.lausevic.stow.data.model.QuantityRule
+import rs.lausevic.stow.data.model.QuantityRule.Companion.resolve
 import rs.lausevic.stow.data.model.QuantityRuleColumns
 import rs.lausevic.stow.data.model.SectionPhase
 import rs.lausevic.stow.data.model.TripMode
@@ -108,7 +109,8 @@ class TripRepository(
                 ),
             )
             tripDao.itemsInSection(section.id).forEach { item ->
-                val rule = item.ruleColumns()
+                // Kopija je novo putovanje, pa staro seed pravilo za veš i čarape dobija novo.
+                val rule = DefaultContent.currentRule(item.ruleColumns(), seedKeys.keyOf(item))
                 val copy = buildItem(
                         sectionId = newSectionId,
                         catalogItemId = item.catalogItemId,
@@ -123,7 +125,6 @@ class TripRepository(
                         sortOrder = item.sortOrder,
                         assigneeId = item.assigneeId,
                         seedKey = item.seedKey,
-                        ruleKey = seedKeys.keyOf(item),
                     )
                 // Ručni broj je korisnikov izbor i prelazi u kopiju.
                 tripDao.insertItem(
@@ -153,8 +154,6 @@ class TripRepository(
         sortOrder: Int,
         assigneeId: Long? = null,
         seedKey: String? = null,
-        /** Seed ključ stavke kataloga, za pravila količine koja ga traže (14 noći). */
-        ruleKey: String? = null,
     ): TripItemEntity {
         // Zadatak nema torbu ni količinu — nije predmet.
         val effectiveRule = if (kind == ItemKind.TASK) {
@@ -168,7 +167,7 @@ class TripRepository(
             title = title,
             note = note,
             kind = kind,
-            quantityCount = if (kind == ItemKind.TASK) null else DefaultContent.quantity(effectiveRule.toRule(), ruleKey, nights),
+            quantityCount = if (kind == ItemKind.TASK) null else effectiveRule.toRule().resolve(nights),
             ruleType = effectiveRule.type,
             rulePer = effectiveRule.per,
             rulePlus = effectiveRule.plus,
@@ -225,7 +224,6 @@ class TripRepository(
                 // Iz kataloga dolazi i ključ: pre-setovana stavka je pre-setovana i kad
                 // je dodata ručno. Slobodan unos ga nema i ostaje kako je ukucan.
                 seedKey = catalogItem?.translatableSeedKey(),
-                ruleKey = catalogItem?.seedKey,
             ),
         )
         catalogItem?.let { catalogDao.recordUse(it.id) }
@@ -345,7 +343,7 @@ class TripRepository(
     suspend fun suggestedQuantity(itemId: Long): Int? {
         val item = tripDao.itemById(itemId) ?: return null
         val trip = tripDao.sectionById(item.tripSectionId)?.let { tripDao.byId(it.tripId) } ?: return null
-        return TripEdit.suggested(item, catalogSeedKeys().keyOf(item), trip.nights())
+        return TripEdit.suggested(item, trip.nights())
     }
 
     /** Ručni korak količine; u transakciji, da brzi dodiri ne računaju od starog broja. */
@@ -360,11 +358,12 @@ class TripRepository(
         tripDao.updateItem(TripEdit.reset(item, suggestedQuantity(itemId), System.currentTimeMillis()))
     }
 
-    /** Seed ključ stavke kataloga po ID-u; stavka putovanja bez kataloga daje svoj. */
-    private suspend fun catalogSeedKeys(): Map<Long, String?> = catalogDao.all().associate { it.id to it.seedKey }
+    /** Seed ključ NEIZMENJENE stavke kataloga po ID-u; stavka putovanja bez kataloga daje svoj. */
+    private suspend fun catalogSeedKeys(): Map<Long, String?> =
+        catalogDao.all().associate { it.id to it.translatableSeedKey() }
 
     private fun Map<Long, String?>.keyOf(item: TripItemEntity): String? =
-        item.catalogItemId?.let { this[it] } ?: item.seedKey
+        item.catalogItemId?.takeIf(::containsKey).let { if (it == null) item.seedKey else this[it] }
 
     suspend fun uncheckAll(tripId: Long) = tripDao.uncheckAll(tripId)
 

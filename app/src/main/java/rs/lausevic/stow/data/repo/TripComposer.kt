@@ -131,7 +131,6 @@ class TripComposer(
                     ruleArgs = nights?.let { """{"nights":$it}""" },
                     sortOrder = order,
                     seedKey = item.translatableSeedKey(),
-                    ruleKey = item.seedKey,
                 ),
             )
             catalogDao.recordUse(item.id)

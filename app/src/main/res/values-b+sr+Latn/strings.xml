@@ -105,13 +105,14 @@
 
     <!-- Objašnjenja pravila -->
     <string name="rule_nights_gte5">Ide na putovanja od pet i više noći.</string>
-    <string name="rule_nights_gte14">Ide na putovanja od 14 i više noći. Donji veš i čarape prelaze na fiksnih deset, jer se preko dve nedelje pere, a ne pakuje.</string>
+    <string name="rule_nights_gte14">Ide na putovanja od 14 i više noći.</string>
     <string name="rule_core">Ide na svako putovanje: grupa Uvek.</string>
 
     <!-- Pravila količine -->
     <string name="quantity_per_nights">%1$d po noći</string>
     <string name="quantity_per_nights_n">1 na %1$d noći</string>
-    <string name="quantity_plus">, +%1$d</string>
+    <string name="quantity_per_day">%1$d po danu</string>
+    <string name="quantity_plus">, rezerva %1$d</string>
     <string name="quantity_cap">, max %1$d</string>
 
     <!-- Katalog -->

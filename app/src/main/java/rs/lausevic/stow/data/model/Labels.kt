@@ -30,8 +30,17 @@ object Labels {
         if (kind == ItemKind.TASK || type != RuleType.PER_NIGHTS) return emptyList()
         val every = per ?: 1
         return buildList {
-            add(if (every == 1) Part(R.string.quantity_per_nights, 1) else Part(R.string.quantity_per_nights_n, every))
-            plus?.takeIf { it > 0 }?.let { add(Part(R.string.quantity_plus, it)) }
+            // "Po noći, +1" je isto što i "po danu" (dana je jedan više nego noći).
+            val perDay = every == 1 && (plus ?: 0) >= 1
+            add(
+                when {
+                    perDay -> Part(R.string.quantity_per_day, 1)
+                    every == 1 -> Part(R.string.quantity_per_nights, 1)
+                    else -> Part(R.string.quantity_per_nights_n, every)
+                },
+            )
+            val spare = (plus ?: 0) - if (perDay) 1 else 0
+            if (spare > 0) add(Part(R.string.quantity_plus, spare))
             cap?.let { add(Part(R.string.quantity_cap, it)) }
         }
     }

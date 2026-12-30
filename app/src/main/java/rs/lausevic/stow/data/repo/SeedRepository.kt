@@ -6,6 +6,7 @@ import androidx.room.withTransaction
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import rs.lausevic.stow.data.db.withCurrentRule
 import rs.lausevic.stow.data.SettingsStore
 import rs.lausevic.stow.data.db.CatalogDao
 import rs.lausevic.stow.data.db.CatalogItemEntity
@@ -216,6 +217,9 @@ class SeedRepository(
             val existing = catalogDao.bySeedKey(item.key) ?: adoptEditedBeforeV3(item)
             if (existing != null) {
                 catalogIds[item.key] = existing.id
+                // Neizmenjena stavka prati novo seed pravilo (veš i čarape, verzija 4).
+                val upgraded = existing.withCurrentRule()
+                if (upgraded != existing) catalogDao.update(upgraded)
                 return@forEach
             }
             val name = item.resolve()

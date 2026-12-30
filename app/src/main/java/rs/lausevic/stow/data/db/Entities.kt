@@ -13,6 +13,7 @@ import rs.lausevic.stow.data.model.PackStatus
 import rs.lausevic.stow.data.model.RuleType
 import rs.lausevic.stow.data.model.SectionPhase
 import rs.lausevic.stow.data.model.TripMode
+import rs.lausevic.stow.domain.DefaultContent
 import java.util.UUID
 
 /*
@@ -87,6 +88,12 @@ fun translatableSeedKey(seedKey: String?, userEdited: Boolean): String? =
     seedKey.takeUnless { userEdited }
 
 fun CatalogItemEntity.translatableSeedKey(): String? = translatableSeedKey(seedKey, userEdited)
+
+/** Neizmenjena seed stavka sa starim seed pravilom količine dobija tekuće. */
+fun CatalogItemEntity.withCurrentRule(): CatalogItemEntity {
+    val rule = DefaultContent.currentRule(ruleColumns(), translatableSeedKey())
+    return copy(rulePer = rule.per, rulePlus = rule.plus, ruleCap = rule.cap)
+}
 
 /** Pravilo količine stavke kataloga u kolonskom obliku — jedno mesto za ovo mapiranje. */
 fun CatalogItemEntity.ruleColumns() = QuantityRuleColumns(ruleType, rulePer, rulePlus, ruleCap)

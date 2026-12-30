@@ -4,6 +4,7 @@ package rs.lausevic.stow.data.repo
 import androidx.room.withTransaction
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import rs.lausevic.stow.data.db.withCurrentRule
 import rs.lausevic.stow.data.db.CatalogDao
 import rs.lausevic.stow.data.db.CatalogItemEntity
 import rs.lausevic.stow.data.db.StowDatabase
@@ -143,7 +144,7 @@ class TransferRepository(
             backup.catalog.forEach { dto ->
                 val existing = matchCatalog(dto)
                 if (existing == null) {
-                    catalogByUuid[dto.uuid] = catalogDao.insert(dto.toEntity())
+                    catalogByUuid[dto.uuid] = catalogDao.insert(dto.toEntity().withCurrentRule())
                     added++
                 } else {
                     /*
@@ -158,7 +159,8 @@ class TransferRepository(
                      * pojelo celu istoriju upotrebe.
                      */
                     val newer = dto.updatedAt >= existing.updatedAt
-                    val incoming = dto.toEntity()
+                    // Starija kopija nosi staro seed pravilo; ne sme da vrati granicu od 10.
+                    val incoming = dto.toEntity().withCurrentRule()
                     val merged = if (newer) incoming else existing
                     catalogDao.update(
                         merged.copy(

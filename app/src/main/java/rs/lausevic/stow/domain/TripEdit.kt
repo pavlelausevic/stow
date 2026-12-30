@@ -4,6 +4,8 @@ package rs.lausevic.stow.domain
 import rs.lausevic.stow.data.db.TripItemEntity
 import rs.lausevic.stow.data.db.ruleColumns
 import rs.lausevic.stow.data.model.ItemKind
+import rs.lausevic.stow.data.model.QuantityRule.Companion.resolve
+import rs.lausevic.stow.data.model.QuantityRuleColumns
 import rs.lausevic.stow.data.model.RuleType
 
 /**
@@ -19,36 +21,46 @@ object TripEdit {
     const val MIN_QUANTITY = 1
     const val MAX_QUANTITY = 99
 
-    data class Change(val itemId: Long, val from: Int?, val to: Int?, val manual: Boolean = false)
+    data class Change(
+        val itemId: Long,
+        val from: Int?,
+        val to: Int?,
+        /** Pravilo po kom je [to] izračunat; upisuje se na stavku kad se izmena prihvati. */
+        val rule: QuantityRuleColumns,
+        val manual: Boolean = false,
+    )
 
     /** Šta od ponuđenog preračuna korisnik prihvata. */
     enum class Recalculation { NONE, AUTOMATIC, ALL }
 
     /** Predloženi broj za stavku: pravilo zamrznuto na stavci i dužina putovanja. */
-    fun suggested(item: TripItemEntity, seedKey: String?, nights: Int?): Int? =
-        if (item.kind == ItemKind.TASK) null else DefaultContent.quantity(item.ruleColumns().toRule(), seedKey, nights)
+    fun suggested(item: TripItemEntity, nights: Int?): Int? =
+        if (item.kind == ItemKind.TASK) null else item.ruleColumns().toRule().resolve(nights)
 
     /**
-     * Stavke kojima bi se broj promenio kad se broj noći promeni sa [oldNights] na [nights].
-     * Ručna stavka je na spisku samo ako se njen PREDLOG menja, pa preimenovanje putovanja
-     * ne pita za nju. [seedKeyOf] je seed ključ stavke kataloga (pravilo 14 noći ga traži i
-     * kad je stavka izmenjena).
+     * Stavke kojima bi se broj promenio kad se broj noći promeni sa [oldNights] na [nights];
+     * ako se ne menja, ništa (preimenovanje nikad ne pita). Staro seed pravilo za veš i
+     * čarape se ovde nudi kao novo ([DefaultContent.currentRule]). Ručna stavka je na spisku
+     * samo ako se njen PREDLOG menja. [seedKeyOf] je seed ključ neizmenjene stavke kataloga.
      */
     fun recalculate(
         items: List<TripItemEntity>,
         oldNights: Int?,
         nights: Int?,
         seedKeyOf: (TripItemEntity) -> String? = { it.seedKey },
-    ): List<Change> =
-        items.mapNotNull { item ->
-            if (item.ruleType != RuleType.PER_NIGHTS) return@mapNotNull null
-            val next = suggested(item, seedKeyOf(item), nights)
+    ): List<Change> {
+        if (oldNights == nights) return emptyList()
+        return items.mapNotNull { item ->
+            if (item.ruleType != RuleType.PER_NIGHTS || item.kind == ItemKind.TASK) return@mapNotNull null
+            val columns = DefaultContent.currentRule(item.ruleColumns(), seedKeyOf(item))
+            val next = columns.toRule().resolve(nights)
             if (next == item.quantityCount) return@mapNotNull null
-            if (item.quantityManual && (next == null || next == suggested(item, seedKeyOf(item), oldNights))) {
+            if (item.quantityManual && (next == null || next == columns.toRule().resolve(oldNights))) {
                 return@mapNotNull null
             }
-            Change(item.id, item.quantityCount, next, item.quantityManual)
+            Change(item.id, item.quantityCount, next, columns, item.quantityManual)
         }
+    }
 
     /** Primena prihvaćenih izmena; `ruleArgs` pamti noći po kojima je broj izračunat. */
     fun apply(
@@ -68,6 +80,9 @@ object TripEdit {
             item.copy(
                 quantityCount = change.to,
                 quantityManual = false,
+                rulePer = change.rule.per,
+                rulePlus = change.rule.plus,
+                ruleCap = change.rule.cap,
                 ruleArgs = if (item.ruleId != null) nights?.let { """{"nights":$it}""" } else item.ruleArgs,
                 updatedAt = now,
             )

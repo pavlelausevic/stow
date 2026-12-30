@@ -6,7 +6,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import rs.lausevic.stow.data.db.TRASH_DAYS
 import rs.lausevic.stow.data.db.TripItemEntity
+import rs.lausevic.stow.data.model.QuantityRule.Companion.resolve
+import rs.lausevic.stow.data.model.QuantityRuleColumns
 import rs.lausevic.stow.data.model.RuleType
+import rs.lausevic.stow.domain.DefaultContent
 import rs.lausevic.stow.domain.MonthGrid
 import rs.lausevic.stow.domain.TripEdit
 import rs.lausevic.stow.domain.TripFields
@@ -98,7 +101,7 @@ class TripRulesPropertyTest {
             ruleType = type, rulePer = per, rulePlus = plus, ruleCap = cap,
             ruleId = if (random.next(2) == 0) null else "core",
         )
-        val count = TripEdit.recalculate(listOf(item.copy(quantityCount = -1)), nights, nights).firstOrNull()?.to
+        val count = TripEdit.recalculate(listOf(item.copy(quantityCount = -1)), null, nights).firstOrNull()?.to
         return item.copy(quantityCount = if (type == RuleType.FIXED) per else count)
     }
 
@@ -124,7 +127,7 @@ class TripRulesPropertyTest {
             val updated = TripEdit.apply(items, changes, after, now = 99)
             assertEquals(changes.size, updated.size)
             val merged = items.map { item -> updated.firstOrNull { it.id == item.id } ?: item }
-            assertTrue("$why: drugi prolaz nešto menja", TripEdit.recalculate(merged, after, after).isEmpty())
+            assertTrue("$why: drugi prolaz nešto menja", TripEdit.recalculate(merged, before, after).isEmpty())
             updated.forEach { item ->
                 assertEquals(byId.getValue(item.id).copy(quantityCount = item.quantityCount, ruleArgs = item.ruleArgs, updatedAt = 99), item)
             }
@@ -140,7 +143,7 @@ class TripRulesPropertyTest {
             val original = randomItem(random, 1, nights)
             var item = original
             repeat(1 + random.next(8)) { turn ->
-                val suggested = TripEdit.suggested(item, null, nights)
+                val suggested = TripEdit.suggested(item, nights)
                 val why = "seme $seedValue, slučaj $case, korak $turn: $item, noći $nights"
                 when (random.next(3)) {
                     0 -> {
@@ -173,6 +176,33 @@ class TripRulesPropertyTest {
                     }
                 }
             }
+        }
+    }
+
+    @Test
+    fun `D9 E4 untouched underwear and socks are one per day plus one, whatever the old trip had`() {
+        val old = QuantityRuleColumns(RuleType.PER_NIGHTS, 1, 1, 10)
+        val random = Lcg(30L)
+        repeat(3_000) { case ->
+            val nights = 1 + random.next(365)
+            val key = listOf("socks", "underwear", "tshirts", null)[random.next(4)]
+            val rule = QuantityRuleColumns(
+                RuleType.PER_NIGHTS, 1, 1 + random.next(2), if (random.next(2) == 0) 10 else null,
+            )
+            val why = "seme 30, slučaj $case: $key, $rule, $nights noći"
+            val current = DefaultContent.currentRule(rule, key)
+            if (rule == old && (key == "socks" || key == "underwear")) {
+                assertEquals(why, nights + 2, current.toRule().resolve(nights))
+            } else {
+                assertEquals("$why: tuđe pravilo se ne dira", rule, current)
+            }
+            assertEquals(why, current, DefaultContent.currentRule(current, key))
+
+            val item = TripItemEntity(
+                id = 1, tripSectionId = 1, title = "S", quantityCount = old.toRule().resolve(nights),
+                ruleType = old.type, rulePer = old.per, rulePlus = old.plus, ruleCap = old.cap, seedKey = "socks",
+            )
+            assertTrue("$why: bez promene noći se ne pita", TripEdit.recalculate(listOf(item), nights, nights).isEmpty())
         }
     }
 
