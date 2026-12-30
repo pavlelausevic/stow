@@ -15,10 +15,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 - New items on a trip belong to "Me" instead of "Shared".
 - Long press on an item no longer marks it "to buy" directly; it is the first entry of the menu.
-- Larger text on the widget.
+- The widget lists every unpacked item and fills its height, with larger rows.
+- "Undo" bars show how much time is left.
 - Underwear and socks default to one per day of the trip plus one spare, with no limit of ten. Catalogue items you edited keep their rule; trips already made change only if you accept the recalculation.
 
 ### Fixed
+- The built-in travellers are named in the app language.
 - Press highlight covers the whole row, and dates no longer show a rectangular frame.
 - Backups and seed updates no longer lose data or duplicate items; dates follow the app language; plural forms in Serbian.
 

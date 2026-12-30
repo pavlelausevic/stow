@@ -92,7 +92,7 @@ fun SettingsScreen(
     val importedFormat = stringResource(R.string.import_done)
     val badVersionFormat = stringResource(R.string.import_bad_version, 0)
     val travellersLockedText = stringResource(R.string.settings_travellers_locked)
-    val travellers by remember { container.catalog.observeTravellers() }.collectAsState(initial = emptyList())
+    val travellers = rememberTravellers(container)
 
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json"),

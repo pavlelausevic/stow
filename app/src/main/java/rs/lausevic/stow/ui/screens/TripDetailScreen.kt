@@ -78,8 +78,7 @@ fun TripDetailScreen(
         .collectAsState(initial = emptyList())
     val items by remember(tripId) { container.trips.observeItems(tripId) }
         .collectAsState(initial = emptyList())
-    val travellers by remember { container.catalog.observeTravellers() }
-        .collectAsState(initial = emptyList())
+    val travellers = rememberTravellers(container)
     val progress by remember(tripId) { container.trips.observeProgress(tripId) }
         .collectAsState(initial = null)
 
@@ -97,12 +96,6 @@ fun TripDetailScreen(
     var menuItem by remember { mutableStateOf<TripItemEntity?>(null) }
     var bagging by remember { mutableStateOf<TripItemEntity?>(null) }
     var removed by remember { mutableStateOf<TripItemEntity?>(null) }
-    LaunchedEffect(removed) {
-        if (removed != null) {
-            delay(5000)
-            removed = null
-        }
-    }
     // "Nazad" prvo zatvara pretragu ili preuređivanje; tek onda napušta ekran.
     BackHandler(enabled = searching || reordering) {
         TripBack.close(TripBack.State(searching, reordering, query))?.let {
@@ -318,6 +311,8 @@ fun TripDetailScreen(
                 removed?.let { item ->
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
                         UndoBar(
+                            token = item.id,
+                            onExpire = { removed = null },
                             text = stringResource(R.string.item_removed, item.title),
                             action = stringResource(R.string.action_undo),
                             onAction = {

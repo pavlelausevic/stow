@@ -66,6 +66,7 @@ Tests: `TripRulesPropertyTest` (`Q1`–`Q5`), `SeedAndTransferTest` (`Q1`–`Q6`
 | Q6 | Trip copied, or exported and imported | The number and the "by hand" mark go with it |
 | Q7 | "−" at one | The number becomes 0: the item stays on the list, dimmed, and is left out of totals, progress, the shopping list, the widget and the PDF; in the return list it is "not taken" |
 | Q8 | A new item lands on a trip | It belongs to "Me". "Shared" is chosen by hand; a copy of a trip keeps each item's choice. Items already on trips are not changed |
+| W1 | A traveller from the built-in two is shown (screens, PDF) | "Me" or "Ja" by the app language, whatever the stored name is, also after an update or a language change |
 
 ## Calendar under the nights field
 
@@ -106,5 +107,11 @@ Tests: `TripRulesPropertyTest` (`J1`).
 | # | Situation | What happens |
 |---|---|---|
 | I1 | Long press on an item while packing | Menu: mark "to buy" (or remove the mark), assign traveller, change bag (not for tasks), remove. None while returning or reordering |
-| I2 | An item is removed | "Undo" for 5 seconds puts the same item back |
+| I2 | An item is removed | "Undo" for 5 seconds puts the same item back; a line on the bar runs out with the time |
 | I3 | Long press on a trip in the list | The same menu as the trip's three dots: edit, copy, archive, trash |
+
+## Widget
+
+| # | Situation | What happens |
+|---|---|---|
+| V1 | The widget is shown | Title, progress, then every unpacked item; as many rows as the height holds are visible, the rest scroll. A tap opens the app |

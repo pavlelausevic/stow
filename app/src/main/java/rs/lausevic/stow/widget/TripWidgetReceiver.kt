@@ -7,6 +7,8 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import android.os.Build
 import android.view.View
 import android.widget.RemoteViews
 import kotlinx.coroutines.CoroutineScope
@@ -14,8 +16,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import rs.lausevic.stow.MainActivity
 import rs.lausevic.stow.R
-import rs.lausevic.stow.container
-import rs.lausevic.stow.data.model.PackStatus
 
 /**
  * Vidžet na čistim `RemoteViews`, bez Glance-a.
@@ -25,7 +25,7 @@ import rs.lausevic.stow.data.model.PackStatus
  * `RECEIVE_BOOT_COMPLETED` i `FOREGROUND_SERVICE`. Prva od njih direktno krši glavno
  * ograničenje ove aplikacije, a nijedna se ne bi videla bez provere spojenog manifesta.
  *
- * `RemoteViews` za ovo i nije skup: naslov, brojač, traka i tri reda teksta.
+ * `RemoteViews` za ovo i nije skup: naslov, brojač, traka i spisak.
  * Bez periodičnog osvežavanja — sadržaj se menja samo dok korisnik pakuje, a tada je
  * aplikacija ionako otvorena i sama zove `refresh`.
  */
@@ -39,25 +39,20 @@ class TripWidgetReceiver : AppWidgetProvider() {
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                val views = buildViews(context)
-                appWidgetIds.forEach { id -> appWidgetManager.updateAppWidget(id, views) }
+                val content = widgetContent(context)
+                appWidgetIds.forEach { id ->
+                    appWidgetManager.updateAppWidget(id, buildViews(context, content, id))
+                }
+                @Suppress("DEPRECATION")
+                appWidgetManager.notifyAppWidgetViewDataChanged(appWidgetIds, R.id.widget_list)
             } finally {
                 pending.finish()
             }
         }
     }
 
-    private suspend fun buildViews(context: Context): RemoteViews {
-        val container = context.container
-        val trip = container.trips.current()
-        val items = trip?.let { container.trips.items(it.id) }.orEmpty().filter { it.counted }
-
-        val packed = items.count { it.packStatus == PackStatus.PACKED }
-        val trackable = items.count {
-            it.packStatus == PackStatus.PACKED || it.packStatus == PackStatus.TO_PACK
-        }
-        val next = items.filter { it.packStatus == PackStatus.TO_PACK }.take(MAX_LINES)
-
+    private fun buildViews(context: Context, content: WidgetContent, widgetId: Int): RemoteViews {
+        val trip = content.trip
         return RemoteViews(context.packageName, R.layout.widget_trip).apply {
             setTextViewText(R.id.widget_title, trip?.name ?: context.getString(R.string.widget_no_trip))
 
@@ -69,48 +64,43 @@ class TripWidgetReceiver : AppWidgetProvider() {
                 setViewVisibility(R.id.widget_progress, View.VISIBLE)
                 setTextViewText(
                     R.id.widget_progress_label,
-                    context.getString(R.string.trips_progress, packed, trackable),
+                    context.getString(R.string.trips_progress, content.packed, content.trackable),
                 )
-                setProgressBar(R.id.widget_progress, trackable.coerceAtLeast(1), packed, false)
+                setProgressBar(R.id.widget_progress, content.trackable.coerceAtLeast(1), content.packed, false)
             }
 
-            val lineIds = intArrayOf(R.id.widget_line_1, R.id.widget_line_2, R.id.widget_line_3)
-            lineIds.forEachIndexed { index, viewId ->
-                val item = next.getOrNull(index)
-                if (item == null) {
-                    setViewVisibility(viewId, View.GONE)
-                } else {
-                    setViewVisibility(viewId, View.VISIBLE)
-                    setTextViewText(viewId, "○  ${item.title}")
-                }
-            }
+            // Adresa razlikuje vidžete, inače sistem deli jedan spisak među njima.
+            val rows = Intent(context, TripWidgetService::class.java)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
+            rows.data = Uri.parse(rows.toUri(Intent.URI_INTENT_SCHEME))
+            @Suppress("DEPRECATION")
+            setRemoteAdapter(R.id.widget_list, rows)
+            setTextViewText(
+                R.id.widget_footer,
+                if (trip == null) "" else context.getString(R.string.widget_nothing_left),
+            )
+            setEmptyView(R.id.widget_list, R.id.widget_footer)
 
-            val remaining = (trackable - packed - next.size).coerceAtLeast(0)
-            if (trip != null && next.isEmpty()) {
-                setViewVisibility(R.id.widget_footer, View.VISIBLE)
-                setTextViewText(R.id.widget_footer, context.getString(R.string.widget_nothing_left))
-            } else if (remaining > 0) {
-                setViewVisibility(R.id.widget_footer, View.VISIBLE)
-                setTextViewText(R.id.widget_footer, context.getString(R.string.widget_more_items, remaining))
-            } else {
-                setViewVisibility(R.id.widget_footer, View.GONE)
-            }
-
+            val open = Intent(context, MainActivity::class.java)
             setOnClickPendingIntent(
                 R.id.widget_root,
                 PendingIntent.getActivity(
                     context,
                     0,
-                    Intent(context, MainActivity::class.java),
+                    open,
                     PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
                 ),
+            )
+            // Šablon za redove mora biti promenljiv, da bi red mogao da ga dopuni.
+            val mutable = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
+            setPendingIntentTemplate(
+                R.id.widget_list,
+                PendingIntent.getActivity(context, 1, open, mutable or PendingIntent.FLAG_UPDATE_CURRENT),
             )
         }
     }
 
     companion object {
-        private const val MAX_LINES = 3
-
         /** Poziva se kad se stanje putovanja promeni — vidžet se ne budi sam. */
         fun refresh(context: Context) {
             val manager = AppWidgetManager.getInstance(context)

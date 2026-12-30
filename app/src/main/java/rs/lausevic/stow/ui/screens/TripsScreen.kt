@@ -32,7 +32,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.text.style.TextAlign
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import rs.lausevic.stow.data.db.TRASH_DAYS
 import rs.lausevic.stow.ui.components.Choice
@@ -114,13 +113,6 @@ fun TripsScreen(
             onTrashedShown()
         }
     }
-    LaunchedEffect(undoTrip) {
-        if (undoTrip != null) {
-            delay(5000)
-            undoTrip = null
-        }
-    }
-
     val activeCount by remember { container.trips.observeActiveCount() }.collectAsState(initial = 0)
     val archivedCount by remember { container.trips.observeArchivedCount() }.collectAsState(initial = 0)
     val itemCount by remember { container.catalog.observeItemCount() }.collectAsState(initial = 0)
@@ -203,6 +195,8 @@ fun TripsScreen(
 
             undoTrip?.let { id ->
                 UndoBar(
+                    token = id,
+                    onExpire = { undoTrip = null },
                     text = stringResource(R.string.trips_trashed),
                     action = stringResource(R.string.action_undo),
                     onAction = {

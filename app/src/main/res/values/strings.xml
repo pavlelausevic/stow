@@ -225,7 +225,6 @@
     <string name="widget_description">Progress on the current trip and what is still unpacked.</string>
     <string name="widget_no_trip">No active trip</string>
     <string name="widget_nothing_left">All packed</string>
-    <string name="widget_more_items">and %1$d more</string>
     <string name="shortcut_new_trip_short">New trip</string>
     <string name="shortcut_new_trip_long">Start a new trip</string>
     <string name="shortcut_shopping_short">Shopping</string>
@@ -369,4 +368,6 @@
     <string name="item_change_bag">Change bag</string>
     <string name="item_remove">Remove</string>
     <string name="item_removed">%1$s removed</string>
+    <string name="traveller_me">Me</string>
+    <string name="traveller_partner">Partner</string>
 </resources>

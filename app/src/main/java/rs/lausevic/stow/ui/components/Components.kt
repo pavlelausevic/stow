@@ -1,6 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 package rs.lausevic.stow.ui.components
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -522,28 +531,62 @@ fun ItemTitle(text: String, done: Boolean, modifier: Modifier = Modifier) {
     )
 }
 
-/** Poruka sa jednom radnjom ("Poništi"), iznad donje navigacije; nestaje sama. */
+/** Koliko dugo stoji ponuda "Poništi". */
+const val UNDO_MILLIS = 5_000
+
+/**
+ * Poruka sa jednom radnjom ("Poništi"), iznad donje navigacije, sa linijom koja ističe.
+ * Sama meri vreme i zove [onExpire]; [token] je ono što se poništava, pa nova radnja kreće
+ * ispočetka.
+ */
 @Composable
-fun UndoBar(text: String, action: String, onAction: () -> Unit, modifier: Modifier = Modifier) {
+fun UndoBar(
+    token: Any,
+    text: String,
+    action: String,
+    onAction: () -> Unit,
+    onExpire: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val c = StowTheme.state
-    Row(
+    val left = remember(token) { Animatable(1f) }
+    val expire by rememberUpdatedState(onExpire)
+    // Rok meri `delay`, ne animacija: sa isključenim animacijama ona završi odmah.
+    LaunchedEffect(token) {
+        launch { left.animateTo(0f, tween(UNDO_MILLIS, easing = LinearEasing)) }
+        delay(UNDO_MILLIS.toLong())
+        expire()
+    }
+    Box(
         modifier
             .fillMaxWidth()
             .padding(16.dp)
             .clip(StowShapes.card)
-            .background(c.ink)
-            .padding(start = 16.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .background(c.ink),
     ) {
-        Text(text, style = MaterialTheme.typography.bodyMedium, color = c.onInk, modifier = Modifier.weight(1f))
-        Text(
-            action,
-            style = MaterialTheme.typography.labelLarge,
-            color = c.onInk,
-            modifier = Modifier
-                .clip(StowShapes.pill)
-                .clickable(onClick = onAction)
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(text, style = MaterialTheme.typography.bodyMedium, color = c.onInk, modifier = Modifier.weight(1f))
+            Text(
+                action,
+                style = MaterialTheme.typography.labelLarge,
+                color = c.onInk,
+                modifier = Modifier
+                    .clip(StowShapes.pill)
+                    .clickable(onClick = onAction)
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+            )
+        }
+        Box(
+            Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth(left.value)
+                .height(3.dp)
+                .background(c.accentSoft),
         )
     }
 }

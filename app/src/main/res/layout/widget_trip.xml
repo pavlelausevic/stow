@@ -44,21 +44,26 @@
         android:max="100"
         android:progress="0" />
 
-    <TextView android:id="@+id/widget_line_1"
-        android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:layout_marginTop="8dp" android:maxLines="1" android:ellipsize="end"
-        android:textSize="16sp" android:textColor="@color/widget_ink2" />
-    <TextView android:id="@+id/widget_line_2"
-        android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:layout_marginTop="2dp" android:maxLines="1" android:ellipsize="end"
-        android:textSize="16sp" android:textColor="@color/widget_ink2" />
-    <TextView android:id="@+id/widget_line_3"
-        android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:layout_marginTop="2dp" android:maxLines="1" android:ellipsize="end"
-        android:textSize="16sp" android:textColor="@color/widget_ink2" />
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:layout_marginTop="4dp">
 
-    <TextView android:id="@+id/widget_footer"
-        android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:layout_marginTop="4dp" android:maxLines="1" android:ellipsize="end"
-        android:textSize="14sp" android:textColor="@color/widget_muted" />
+        <ListView
+            android:id="@+id/widget_list"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:divider="@null"
+            android:dividerHeight="0dp"
+            android:scrollbars="none" />
+
+        <TextView
+            android:id="@+id/widget_footer"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:textSize="16sp"
+            android:textColor="@color/widget_muted" />
+    </FrameLayout>
 </LinearLayout>

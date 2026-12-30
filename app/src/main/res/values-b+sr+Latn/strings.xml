@@ -221,7 +221,6 @@
     <string name="widget_description">Napredak tekućeg putovanja i šta je još nespakovano.</string>
     <string name="widget_no_trip">Nema aktivnog putovanja</string>
     <string name="widget_nothing_left">Sve spakovano</string>
-    <string name="widget_more_items">i još %1$d</string>
     <string name="shortcut_new_trip_short">Novo putovanje</string>
     <string name="shortcut_new_trip_long">Započni novo putovanje</string>
     <string name="shortcut_shopping_short">Nabavka</string>
@@ -378,4 +377,6 @@
     <string name="item_change_bag">Promeni torbu</string>
     <string name="item_remove">Ukloni</string>
     <string name="item_removed">Uklonjeno: %1$s</string>
+    <string name="traveller_me">Ja</string>
+    <string name="traveller_partner">Partner</string>
 </resources>
