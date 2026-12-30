@@ -16,6 +16,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import rs.lausevic.stow.data.model.RuleType
 import rs.lausevic.stow.data.db.CatalogItemEntity
 import rs.lausevic.stow.domain.TripEdit
 import rs.lausevic.stow.data.SettingsStore
@@ -326,6 +327,21 @@ class SeedAndTransferTest {
 
         trips.editTrip(tripId, "Dugo", null, start, start + 6, TripEdit.Recalculation.ALL)
         assertEquals(8 to false, socks().let { it.quantityCount to it.quantityManual })
+    }
+
+    @Test
+    fun `an equally old backup does not undo a rule the migration restored`() = runBlocking {
+        applySeed()
+        val tripId = composer.compose(
+            TripComposer.Request("Staro", null, null, null, Accommodation.HOTEL, emptyList()),
+        )
+        val item = trips.items(tripId).first { it.ruleType == RuleType.PER_NIGHTS }
+        db.tripDao().updateItem(item.copy(ruleType = RuleType.FIXED, rulePer = 10, rulePlus = null, ruleCap = null))
+        val backup = transfer.export()
+        db.tripDao().updateItem(item)
+
+        transfer.import(backup)
+        assertEquals(RuleType.PER_NIGHTS, db.tripDao().itemById(item.id)!!.ruleType)
     }
 
     @Test

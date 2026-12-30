@@ -306,11 +306,13 @@ class TransferRepository(
                 if (existing == null) {
                     tripDao.insertItem(dto.toEntity(sectionId, catalogId, assigneeId))
                     added++
-                } else if (dto.updatedAt >= existing.updatedAt) {
+                } else if (dto.updatedAt > existing.updatedAt) {
+                    // Jednako staro znači isti red: lokalni ostaje, jer ga je migracija mogla
+                    // dopuniti (pravilo po noći za veš i čarape) a da vreme ne pomeri.
                     tripDao.updateItem(
                         dto.toEntity(sectionId, catalogId, assigneeId).copy(id = existing.id),
                     )
-                    if (dto.updatedAt > existing.updatedAt) updated++
+                    updated++
                 }
             }
         }
