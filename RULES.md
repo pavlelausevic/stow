@@ -88,6 +88,7 @@ Tests: `TripRulesPropertyTest` (`T1`), `SeedAndTransferTest`, `DatabaseTest`.
 | T5 | Deleted forever | Only from the trash, after confirmation; leaves a record that goes into the backup |
 | T6 | Import | Never deletes. A trip deleted forever on the other phone goes to the trash here; a trip already deleted forever here is not brought back |
 | T7 | A trip that came into the trash by import is restored | It is the user's again: the next backup carries it and it is not skipped |
+| T8 | Import of a trip item that is as old as the local one | The local item stays (an app update may have completed it); only a newer item in the backup changes it |
 
 ## Activity chips
 
