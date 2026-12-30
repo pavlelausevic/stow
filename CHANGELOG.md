@@ -3,7 +3,7 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [1.1.0] — unreleased
+## [1.1.0] — 2026-12-30
 
 ### Added
 - Set the number of pieces of any item on a trip by hand, above the suggested number too. A hand-set number is marked and a date change does not overwrite it without asking.
