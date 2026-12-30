@@ -17,9 +17,12 @@ import rs.lausevic.stow.data.model.RuleType
  */
 object TripEdit {
 
-    /** Granice ručne količine. */
-    const val MIN_QUANTITY = 1
+    /** Granice ručne količine; nula znači „ne nosi se" ([TripItemEntity.counted]). */
+    const val MIN_QUANTITY = 0
     const val MAX_QUANTITY = 99
+
+    /** Stavka bez broja je jedan komad. */
+    const val NO_NUMBER = 1
 
     data class Change(
         val itemId: Long,
@@ -92,12 +95,12 @@ object TripEdit {
     }
 
     /**
-     * Korak ručne količine (+1 / −1). Stavka bez broja kreće od jedan. Broj jednak predlogu
+     * Korak ručne količine (+1 / −1). Stavka bez broja kreće od jedan; minus sa jedan daje nulu. Broj jednak predlogu
      * nije ručni.
      */
     fun step(item: TripItemEntity, delta: Int, suggested: Int?, now: Long): TripItemEntity {
         if (item.kind == ItemKind.TASK) return item
-        val current = item.quantityCount ?: MIN_QUANTITY
+        val current = item.quantityCount ?: NO_NUMBER
         // Predlog preko granice (seed je nema) ne sme da se smanji prvim "+".
         val next = (current + delta).coerceIn(MIN_QUANTITY, maxOf(MAX_QUANTITY, current))
         if (next == current) return item

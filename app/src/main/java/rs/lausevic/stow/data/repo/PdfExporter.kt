@@ -68,7 +68,7 @@ class PdfExporter(private val context: Context) {
             .let { list ->
                 if (options.returning) ReturnList.build(list, phaseOf).included else list
             }
-            .filter { options.includeToBuy || it.packStatus != PackStatus.TO_BUY }
+            .filter { it.counted && (options.includeToBuy || it.packStatus != PackStatus.TO_BUY) }
 
         // Zadaci idu u zaseban blok na kraj: nisu predmeti, nemaju torbu ni kolicinu,
         // i mesanje sa stvarima cini spisak neprohodnim.

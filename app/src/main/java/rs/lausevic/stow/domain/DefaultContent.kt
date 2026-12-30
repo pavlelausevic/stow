@@ -56,6 +56,9 @@ sealed interface DefaultGroup {
  */
 object DefaultContent {
 
+    /** Seed ključ podrazumevanog putnika ("Ja"). */
+    const val DEFAULT_TRAVELLER = "traveller_1"
+
     /** Pragovi dužine: od 5 noći rotacija odeće, od 14 pranje umesto pakovanja. */
     val NIGHT_STEPS = listOf(5, 14)
 

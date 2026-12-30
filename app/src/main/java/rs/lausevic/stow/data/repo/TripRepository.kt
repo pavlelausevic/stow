@@ -140,6 +140,10 @@ class TripRepository(
         tripId
     }
 
+    /** Podrazumevani putnik nove stavke ("Ja"); "Zajedničko" (null) se bira ručno. */
+    internal suspend fun defaultAssignee(): Long? =
+        database.travellerDao().bySeedKey(DefaultContent.DEFAULT_TRAVELLER)?.id
+
     internal suspend fun buildItem(
         sectionId: Long,
         catalogItemId: Long?,
@@ -221,6 +225,7 @@ class TripRepository(
                 bag = catalogItem?.defaultBag ?: Bag.UNASSIGNED,
                 ruleId = null,
                 sortOrder = order,
+                assigneeId = defaultAssignee(),
                 // Iz kataloga dolazi i ključ: pre-setovana stavka je pre-setovana i kad
                 // je dodata ručno. Slobodan unos ga nema i ostaje kako je ukucan.
                 seedKey = catalogItem?.translatableSeedKey(),
@@ -380,6 +385,13 @@ class TripRepository(
         tripDao.updateItem(item.copy(updatedAt = System.currentTimeMillis()))
 
     suspend fun deleteItem(itemId: Long) = tripDao.deleteItem(itemId)
+
+    /** "Poništi" posle uklanjanja: ista stavka, sa istim id-jem, uuid-om i mestom. */
+    suspend fun restoreItem(item: TripItemEntity) {
+        tripDao.insertItem(item)
+    }
+
+    suspend fun setBag(itemId: Long, bag: Bag) = tripDao.setBag(itemId, bag.name)
 
     suspend fun itemById(id: Long) = tripDao.itemById(id)
 

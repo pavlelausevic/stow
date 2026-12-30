@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 package rs.lausevic.stow.ui.screens
 
+import rs.lausevic.stow.data.model.Labels
+import rs.lausevic.stow.data.model.Bag
+import rs.lausevic.stow.ui.components.groupInset
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -211,7 +214,7 @@ internal fun QuantitySheet(
                 modifier = Modifier.weight(1f),
             )
             Text(
-                (item.quantityCount ?: TripEdit.MIN_QUANTITY).toString(),
+                (item.quantityCount ?: TripEdit.NO_NUMBER).toString(),
                 style = MaterialTheme.typography.headlineMedium,
                 modifier = Modifier.weight(1f),
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -297,18 +300,70 @@ internal fun TripOptionsSheet(
             }
         }
 
+        ActionRows(actions)
+    }
+}
+
+/** Meni radnji nad jednom stvari (putovanje, stavka): naslov i redovi. */
+@Composable
+internal fun ActionSheet(title: String, actions: List<TripAction>, onDismiss: () -> Unit) {
+    StowSheet(onDismiss = onDismiss, spacing = 14.dp) {
+        Text(
+            title,
+            style = MaterialTheme.typography.headlineSmall,
+            modifier = Modifier.fillMaxWidth(),
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
+        ActionRows(actions)
+    }
+}
+
+@Composable
+private fun ActionRows(actions: List<TripAction>) {
+    val c = StowTheme.state
+    ItemGroup {
+        actions.forEachIndexed { index, action ->
+            if (index > 0) RowDivider()
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = action.onClick)
+                    .groupInset()
+                    .padding(vertical = 13.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(action.label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                Icon(StowIcons.Chevron, null, tint = c.ink2, modifier = Modifier.size(18.dp))
+            }
+        }
+    }
+}
+
+/** Torba jedne stavke; isti izgled kao dodela putnika. */
+@Composable
+internal fun BagSheet(selected: Bag, onPick: (Bag) -> Unit, onDismiss: () -> Unit) {
+    val c = StowTheme.state
+    StowSheet(onDismiss = onDismiss, spacing = 12.dp) {
+        Text(stringResource(R.string.item_change_bag), style = MaterialTheme.typography.headlineSmall)
         ItemGroup {
-            actions.forEachIndexed { index, action ->
+            Bag.entries.forEachIndexed { index, bag ->
                 if (index > 0) RowDivider()
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .clickable(onClick = action.onClick)
-                        .padding(vertical = 13.dp),
+                        .clickable { onPick(bag) }
+                        .groupInset()
+                        .padding(vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(action.label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                    Icon(StowIcons.Chevron, null, tint = c.ink2, modifier = Modifier.size(18.dp))
+                    Text(
+                        stringResource(Labels.bag(bag)),
+                        style = MaterialTheme.typography.titleSmall,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (selected == bag) {
+                        Icon(StowIcons.Check, null, tint = c.ink, modifier = Modifier.size(18.dp))
+                    }
                 }
             }
         }
@@ -317,7 +372,7 @@ internal fun TripOptionsSheet(
 
 /**
  * Dodela putnika jednoj stavci. „Zajedničko" je prva stavka, ne izostavljena — ono je
- * podrazumevano stanje i mora se moći vratiti.
+ * rukom izabrano stanje; nova stavka dobija „Ja".
  */
 @Composable
 internal fun AssignTravellerSheet(
@@ -357,6 +412,7 @@ private fun AssignRow(name: String?, selected: Boolean, onClick: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
+            .groupInset()
             .padding(vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(11.dp),
         verticalAlignment = Alignment.CenterVertically,

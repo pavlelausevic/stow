@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package rs.lausevic.stow.ui.screens
 
+import rs.lausevic.stow.ui.components.groupInset
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -82,7 +83,7 @@ internal fun TripItemList(
     travellers: List<TravellerEntity>,
     onToggle: (TripItemEntity) -> Unit,
     onExplain: (TripItemEntity) -> Unit,
-    onMarkToBuy: (TripItemEntity) -> Unit,
+    onMenu: (TripItemEntity) -> Unit,
     onAssign: (TripItemEntity) -> Unit,
     onQuantity: (TripItemEntity) -> Unit,
     onReorder: (Long, List<Long>) -> Unit,
@@ -107,12 +108,13 @@ internal fun TripItemList(
     ) {
         groups.forEach { group ->
             item(key = "hdr-${group.key}") {
-                val done = group.items.count {
+                val counted = group.items.filter { it.counted }
+                val done = counted.count {
                     if (returning) it.isReturned else it.packStatus == PackStatus.PACKED
                 }
                 SectionHeader(
                     title = group.title,
-                    counter = "$done/${group.items.size}",
+                    counter = "$done/${counted.size}",
                     dotted = returning,
                 )
             }
@@ -133,7 +135,7 @@ internal fun TripItemList(
                                 dragHandle = handle,
                                 onToggle = {},
                                 onExplain = {},
-                                onMarkToBuy = {},
+                                onMenu = null,
                                 onAssign = {},
                             )
                             if (index != group.items.lastIndex) RowDivider()
@@ -148,7 +150,7 @@ internal fun TripItemList(
                                 dragHandle = null,
                                 onToggle = { onToggle(item) },
                                 onExplain = { onExplain(item) },
-                                onMarkToBuy = { onMarkToBuy(item) },
+                                onMenu = if (returning) null else ({ onMenu(item) }),
                                 onAssign = { onAssign(item) },
                                 onQuantity = if (returning) null else ({ onQuantity(item) }),
                             )
@@ -181,7 +183,7 @@ internal fun TripItemList(
                                 dragHandle = null,
                                 onToggle = {},
                                 onExplain = {},
-                                onMarkToBuy = {},
+                                onMenu = null,
                                 onAssign = {},
                             )
                             if (index != notTaken.lastIndex) RowDivider()
@@ -262,7 +264,7 @@ private fun TripItemRow(
     dragHandle: Modifier?,
     onToggle: () -> Unit,
     onExplain: () -> Unit,
-    onMarkToBuy: () -> Unit,
+    onMenu: (() -> Unit)?,
     onAssign: () -> Unit,
     onQuantity: (() -> Unit)? = null,
 ) {
@@ -275,6 +277,8 @@ private fun TripItemRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            // Nula komada: stavka ostaje, ali prigušena.
+            .alpha(if (item.counted) 1f else 0.55f)
             // Kutija stanja nema svoj opis (TalkBack bi ga izgovorio dvaput), pa stanje
             // nosi red: "Pasoš, spakovano".
             .semantics { stateDescription = state }
@@ -282,11 +286,12 @@ private fun TripItemRow(
             // štikliranje usput bi bilo tačno ono pomeranje pod prstom koje ne želimo.
             .then(
                 if (dragHandle == null) {
-                    Modifier.combinedClickable(onClick = onToggle, onLongClick = onMarkToBuy)
+                    Modifier.combinedClickable(onClick = onToggle, onLongClick = onMenu)
                 } else {
                     Modifier
                 },
             )
+            .groupInset()
             .padding(vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(11.dp),
         verticalAlignment = Alignment.Top,

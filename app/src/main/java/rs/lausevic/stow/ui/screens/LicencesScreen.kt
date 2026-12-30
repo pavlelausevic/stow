@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package rs.lausevic.stow.ui.screens
 
+import rs.lausevic.stow.ui.components.groupInset
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -113,6 +114,7 @@ private fun LicenceRow(entry: Licence) {
     Column(
         Modifier
             .fillMaxWidth()
+            .groupInset()
             .padding(vertical = 11.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {

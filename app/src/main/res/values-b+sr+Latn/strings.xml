@@ -373,4 +373,9 @@
         <item quantity="few">Menjaju se i %1$d količine koje si ručno podesio.</item>
         <item quantity="other">Menja se i %1$d količina koje si ručno podesio.</item>
     </plurals>
+    <string name="item_mark_to_buy">Nabaviti</string>
+    <string name="item_unmark_to_buy">Skini oznaku „nabaviti”</string>
+    <string name="item_change_bag">Promeni torbu</string>
+    <string name="item_remove">Ukloni</string>
+    <string name="item_removed">Uklonjeno: %1$s</string>
 </resources>

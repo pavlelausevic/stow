@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package rs.lausevic.stow.ui.screens
 
+import rs.lausevic.stow.ui.components.groupInset
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
@@ -101,6 +102,7 @@ fun DefaultsScreen(
             Modifier
                 .fillMaxWidth()
                 .clickable { onOpenGroup(group) }
+                .groupInset()
                 .padding(vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -261,7 +263,7 @@ fun DefaultGroupScreen(
                             ItemGroup {
                                 members.forEachIndexed { index, item ->
                                     if (index > 0) RowDivider()
-                                    CatalogLine(item)
+                                    CatalogLine(item, Modifier.groupInset())
                                 }
                             }
                         }

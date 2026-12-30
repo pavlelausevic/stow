@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package rs.lausevic.stow.ui.components
 
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -163,15 +164,18 @@ fun ItemGroup(
             .fillMaxWidth()
             .clip(StowShapes.group)
             .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, c.line, StowShapes.group)
-            .padding(horizontal = 13.dp)
-            // Ploča je zaobljena, pa i pritisak na red mora biti. Bez ovog isečka
-            // highlight prvog i poslednjeg reda ima oštre uglove preko zaobljenja.
-            .clip(StowShapes.group),
+            // Isečak je i za pritisak: red ide do ivica, a uglovi prate ploču.
+            .border(1.dp, c.line, StowShapes.group),
     ) {
         content()
     }
 }
+
+/**
+ * Uvlačenje sadržaja reda u [ItemGroup]. Ide POSLE `clickable`, da isticanje na dodir
+ * pokrije ceo red do ivica ploče.
+ */
+fun Modifier.groupInset(): Modifier = padding(horizontal = 13.dp)
 
 /** Uvučena crta između redova u ploči. Poslednji red je ne dobija. */
 @Composable
@@ -179,6 +183,7 @@ fun RowDivider() {
     Box(
         Modifier
             .fillMaxWidth()
+            .groupInset()
             .height(1.dp)
             .background(StowTheme.state.line),
     )
@@ -189,6 +194,7 @@ fun RowDivider() {
 fun StowCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
     borderColor: Color? = null,
     content: @Composable () -> Unit,
 ) {
@@ -202,7 +208,13 @@ fun StowCard(
                 BorderStroke(if (borderColor != null) 1.5.dp else 1.dp, borderColor ?: c.line),
                 StowShapes.card,
             )
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+            .then(
+                if (onClick != null) {
+                    Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                } else {
+                    Modifier
+                },
+            ),
     ) {
         content()
     }
@@ -508,4 +520,30 @@ fun ItemTitle(text: String, done: Boolean, modifier: Modifier = Modifier) {
         overflow = TextOverflow.Ellipsis,
         modifier = modifier,
     )
+}
+
+/** Poruka sa jednom radnjom ("Poništi"), iznad donje navigacije; nestaje sama. */
+@Composable
+fun UndoBar(text: String, action: String, onAction: () -> Unit, modifier: Modifier = Modifier) {
+    val c = StowTheme.state
+    Row(
+        modifier
+            .fillMaxWidth()
+            .padding(16.dp)
+            .clip(StowShapes.card)
+            .background(c.ink)
+            .padding(start = 16.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = c.onInk, modifier = Modifier.weight(1f))
+        Text(
+            action,
+            style = MaterialTheme.typography.labelLarge,
+            color = c.onInk,
+            modifier = Modifier
+                .clip(StowShapes.pill)
+                .clickable(onClick = onAction)
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+        )
+    }
 }

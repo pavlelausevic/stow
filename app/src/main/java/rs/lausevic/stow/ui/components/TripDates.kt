@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 package rs.lausevic.stow.ui.components
 
+import androidx.compose.material3.ripple
+import androidx.compose.foundation.indication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -217,12 +219,15 @@ private fun DayCell(day: LocalDate, label: String, mark: MonthGrid.Mark, isToday
     // zaobljen niz; polazak i povratak su pune pilule na njegovim krajevima.
     val band = mark == MonthGrid.Mark.BETWEEN ||
         mark == MonthGrid.Mark.START || mark == MonthGrid.Mark.END
+    val press = remember { MutableInteractionSource() }
     Box(
         Modifier
             .fillMaxSize()
             .padding(vertical = 3.dp)
             .semantics { contentDescription = label }
-            .clickable(onClick = onClick),
+            // Dodir hvata celo polje, a isticanje crta pilula dana (dole): na polju bi bilo
+            // pravougaonik, a isečak polja bi iskidao traku boravka.
+            .clickable(interactionSource = press, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         if (band) {
@@ -248,6 +253,7 @@ private fun DayCell(day: LocalDate, label: String, mark: MonthGrid.Mark, isToday
                 .padding(horizontal = 2.dp)
                 .clip(StowShapes.pill)
                 .background(if (edge) c.accent else Color.Transparent)
+                .indication(press, ripple())
                 .then(if (isToday && !edge) Modifier.border(1.dp, c.line2, StowShapes.pill) else Modifier),
             contentAlignment = Alignment.Center,
         ) {

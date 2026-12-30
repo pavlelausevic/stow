@@ -50,7 +50,7 @@ class TripWidgetReceiver : AppWidgetProvider() {
     private suspend fun buildViews(context: Context): RemoteViews {
         val container = context.container
         val trip = container.trips.current()
-        val items = trip?.let { container.trips.items(it.id) }.orEmpty()
+        val items = trip?.let { container.trips.items(it.id) }.orEmpty().filter { it.counted }
 
         val packed = items.count { it.packStatus == PackStatus.PACKED }
         val trackable = items.count {

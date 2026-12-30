@@ -153,7 +153,7 @@ class TripRulesPropertyTest {
                             assertEquals(why, (item.quantityCount ?: 1) + delta, next.quantityCount)
                             assertEquals(why, next.quantityCount != suggested, next.quantityManual)
                         }
-                        assertTrue(why, next.quantityCount == null || next.quantityCount!! >= 1)
+                        assertTrue(why, next.quantityCount == null || next.quantityCount!! >= TripEdit.MIN_QUANTITY)
                         item = next
                     }
                     1 -> {

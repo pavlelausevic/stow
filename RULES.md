@@ -64,6 +64,8 @@ Tests: `TripRulesPropertyTest` (`Q1`–`Q5`), `SeedAndTransferTest` (`Q1`–`Q6`
 | Q4 | Edit that does not change the number of nights | No question about hand-set items |
 | Q5 | Dates removed | A hand-set number stays |
 | Q6 | Trip copied, or exported and imported | The number and the "by hand" mark go with it |
+| Q7 | "−" at one | The number becomes 0: the item stays on the list, dimmed, and is left out of totals, progress, the shopping list, the widget and the PDF; in the return list it is "not taken" |
+| Q8 | A new item lands on a trip | It belongs to "Me". "Shared" is chosen by hand; a copy of a trip keeps each item's choice. Items already on trips are not changed |
 
 ## Calendar under the nights field
 
@@ -98,3 +100,11 @@ Tests: `TripRulesPropertyTest` (`J1`).
 | Id | Situation | Expected |
 |---|---|---|
 | J1 | Chips of any length | Rows filled in order; a chip is never narrower than its text; every row reaches both margins |
+
+## Long press
+
+| # | Situation | What happens |
+|---|---|---|
+| I1 | Long press on an item while packing | Menu: mark "to buy" (or remove the mark), assign traveller, change bag (not for tasks), remove. None while returning or reordering |
+| I2 | An item is removed | "Undo" for 5 seconds puts the same item back |
+| I3 | Long press on a trip in the list | The same menu as the trip's three dots: edit, copy, archive, trash |

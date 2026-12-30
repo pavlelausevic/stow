@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package rs.lausevic.stow.ui.screens
 
+import rs.lausevic.stow.ui.components.groupInset
 import android.content.ActivityNotFoundException
 import android.os.Build
 import android.content.Intent
@@ -175,6 +176,7 @@ fun SettingsScreen(
                         Row(
                             Modifier
                                 .fillMaxWidth()
+                                .groupInset()
                                 .padding(vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(11.dp),
@@ -196,7 +198,7 @@ fun SettingsScreen(
             item { SectionHeader(stringResource(R.string.settings_group_display)) }
             item {
                 ItemGroup {
-                    Column(Modifier.padding(vertical = 10.dp)) {
+                    Column(Modifier.groupInset().padding(vertical = 10.dp)) {
                         MicroLabel(stringResource(R.string.settings_language))
                         Column(Modifier.padding(top = 7.dp)) {
                             SegmentedControl(
@@ -230,7 +232,7 @@ fun SettingsScreen(
                         )
                     }
                     RowDivider()
-                    Column(Modifier.padding(vertical = 10.dp)) {
+                    Column(Modifier.groupInset().padding(vertical = 10.dp)) {
                         SegmentedControl(
                             options = ThemeChoice.entries,
                             selected = settings.theme,
@@ -245,7 +247,7 @@ fun SettingsScreen(
                         )
                     }
                     RowDivider()
-                    Column(Modifier.padding(vertical = 10.dp)) {
+                    Column(Modifier.groupInset().padding(vertical = 10.dp)) {
                         MicroLabel(stringResource(R.string.settings_default_grouping))
                         Column(Modifier.padding(top = 7.dp)) {
                             SegmentedControl(
@@ -364,6 +366,7 @@ private fun SettingRow(
         modifier = Modifier
             .fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
+            .groupInset()
             .padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),

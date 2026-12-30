@@ -34,6 +34,11 @@ object ReturnList {
         val notTaken = mutableListOf<TripItemEntity>()
 
         items.forEach { item ->
+            // Nula komada nije poneta ni u jednoj fazi.
+            if (!item.counted) {
+                if (item.kind != ItemKind.TASK) notTaken += item
+                return@forEach
+            }
             when (phaseOf(item)) {
                 SectionPhase.RETURN -> included += item
                 SectionPhase.PACKING, SectionPhase.BOTH -> when {

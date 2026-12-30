@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package rs.lausevic.stow.ui.screens
 
+import rs.lausevic.stow.ui.components.UndoBar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -103,6 +104,7 @@ fun TripsScreen(
     var trashOpen by rememberSaveable { mutableStateOf(false) }
     var trashSheet by remember { mutableStateOf<TripEntity?>(null) }
     var undoTrip by remember { mutableStateOf<Long?>(null) }
+    var menuTrip by remember { mutableStateOf<TripEntity?>(null) }
 
     // Poruka o kanti se preuzme i odmah obriše; tajmer visi o traci, ne o poruci, inače
     // ga brisanje poruke prekine i traka ostane zauvek.
@@ -170,7 +172,7 @@ fun TripsScreen(
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 96.dp),
                 ) {
                     items(rows, key = { it.trip.id }) { row ->
-                        TripTagCard(row, onClick = { onOpenTrip(row.trip.id) })
+                        TripTagCard(row, onClick = { onOpenTrip(row.trip.id) }, onLongClick = { menuTrip = row.trip })
                     }
                     if (archived.isNotEmpty()) {
                         item(key = "archive") {
@@ -180,7 +182,7 @@ fun TripsScreen(
                         }
                         if (archiveOpen) {
                             items(archived, key = { "a" + it.trip.id }) { row ->
-                                TripTagCard(row, onClick = { onOpenTrip(row.trip.id) })
+                                TripTagCard(row, onClick = { onOpenTrip(row.trip.id) }, onLongClick = { menuTrip = row.trip })
                             }
                         }
                     }
@@ -211,6 +213,16 @@ fun TripsScreen(
                 )
             }
         }
+    }
+
+    menuTrip?.let { trip ->
+        TripMenu(
+            container = container,
+            trip = trip,
+            onOpenTrip = onOpenTrip,
+            onTrashed = { undoTrip = it },
+            onClose = { menuTrip = null },
+        )
     }
 
     trashSheet?.let { trip ->
@@ -340,44 +352,19 @@ private fun TrashSheet(
     }
 }
 
-/** Poruka sa jednom radnjom ("Poništi"), iznad donje navigacije; nestaje sama. */
-@Composable
-private fun UndoBar(text: String, action: String, onAction: () -> Unit, modifier: Modifier = Modifier) {
-    val c = StowTheme.state
-    Row(
-        modifier
-            .fillMaxWidth()
-            .padding(16.dp)
-            .clip(StowShapes.card)
-            .background(c.ink)
-            .padding(start = 16.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(text, style = MaterialTheme.typography.bodyMedium, color = c.onInk, modifier = Modifier.weight(1f))
-        Text(
-            action,
-            style = MaterialTheme.typography.labelLarge,
-            color = c.onInk,
-            modifier = Modifier
-                .clip(StowShapes.pill)
-                .clickable(onClick = onAction)
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-        )
-    }
-}
-
 /**
  * Kartica putovanja je privezak za prtljag: perforirani patrljak sa kodom odredišta i
  * tipom smeštaja, pa naziv, pa traka napretka.
  */
 @Composable
-private fun TripTagCard(row: TripRow, onClick: () -> Unit) {
+private fun TripTagCard(row: TripRow, onClick: () -> Unit, onLongClick: () -> Unit) {
     val c = StowTheme.state
     val trip = row.trip
     val current = !trip.isArchived && trip.completedAt == null
 
     StowCard(
         onClick = onClick,
+        onLongClick = onLongClick,
         borderColor = if (current) c.accent else null,
         modifier = if (trip.isArchived) Modifier.alpha(0.62f) else Modifier,
     ) {

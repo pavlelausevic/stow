@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 package rs.lausevic.stow.ui.screens
 
+import rs.lausevic.stow.data.model.ItemKind
+import rs.lausevic.stow.ui.components.UndoBar
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -86,16 +88,21 @@ fun TripDetailScreen(
     var counting by rememberSaveable { mutableStateOf<Long?>(null) }
     var exporting by rememberSaveable { mutableStateOf(false) }
     var options by rememberSaveable { mutableStateOf(false) }
-    var editing by rememberSaveable { mutableStateOf(false) }
-    var copying by rememberSaveable { mutableStateOf(false) }
-    // Preživi okretanje ekrana: list izmene je već zatvoren, pitanje o preračunu čeka.
-    var pendingEdit by rememberSaveable { mutableStateOf<Triple<TripForm, Int, Int>?>(null) }
     val activities by remember { container.defaults.observeActivities() }.collectAsState(initial = emptyList())
     var searching by rememberSaveable { mutableStateOf(false) }
     var adding by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     var assigning by remember { mutableStateOf<TripItemEntity?>(null) }
     var reordering by rememberSaveable { mutableStateOf(false) }
+    var menuItem by remember { mutableStateOf<TripItemEntity?>(null) }
+    var bagging by remember { mutableStateOf<TripItemEntity?>(null) }
+    var removed by remember { mutableStateOf<TripItemEntity?>(null) }
+    LaunchedEffect(removed) {
+        if (removed != null) {
+            delay(5000)
+            removed = null
+        }
+    }
     // "Nazad" prvo zatvara pretragu ili preuređivanje; tek onda napušta ekran.
     BackHandler(enabled = searching || reordering) {
         TripBack.close(TripBack.State(searching, reordering, query))?.let {
@@ -299,22 +306,26 @@ fun TripDetailScreen(
                             scope.launch { container.trips.toggle(item, returning) }
                         },
                         onExplain = { explaining = it },
-                        onMarkToBuy = { item ->
-                            scope.launch {
-                                val next = if (item.packStatus == PackStatus.TO_BUY) {
-                                    PackStatus.TO_PACK
-                                } else {
-                                    PackStatus.TO_BUY
-                                }
-                                container.trips.setStatus(item.id, next)
-                            }
-                        },
+                        onMenu = { menuItem = it },
                         onAssign = { assigning = it },
                         onQuantity = { counting = it.id },
                         onReorder = { sectionId, orderedIds ->
                             scope.launch { container.trips.reorderItems(sectionId, orderedIds) }
                         },
                     )
+                }
+
+                removed?.let { item ->
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+                        UndoBar(
+                            text = stringResource(R.string.item_removed, item.title),
+                            action = stringResource(R.string.action_undo),
+                            onAction = {
+                                removed = null
+                                scope.launch { container.trips.restoreItem(item) }
+                            },
+                        )
+                    }
                 }
 
                 message?.let { text ->
@@ -424,111 +435,59 @@ fun TripDetailScreen(
     val archivedText = stringResource(R.string.trip_archived_done)
     val unarchivedText = stringResource(R.string.trip_unarchived_done)
     if (options) {
-        TripOptionsSheet(
+        TripMenu(
+            container = container,
+            trip = current,
             grouping = if (returning) null else grouping,
             onGrouping = { grouping = it },
+            onOpenTrip = onOpenTrip,
+            onTrashed = onTrashed,
+            onArchived = { message = if (it) archivedText else unarchivedText },
+            onClose = { options = false },
+        )
+    }
+
+    menuItem?.let { item ->
+        val toBuy = item.packStatus == PackStatus.TO_BUY
+        ActionSheet(
+            title = item.title,
             actions = buildList {
-                add(TripAction(stringResource(R.string.trip_edit)) { options = false; editing = true })
-                add(TripAction(stringResource(R.string.trip_copy)) { options = false; copying = true })
-                if (current.isArchived) {
-                    add(
-                        TripAction(stringResource(R.string.trip_unarchive)) {
-                            options = false
-                            scope.launch { container.trips.setArchived(tripId, false) }
-                            message = unarchivedText
-                        },
-                    )
-                } else {
-                    add(
-                        TripAction(stringResource(R.string.trip_archive)) {
-                            options = false
-                            scope.launch { container.trips.setArchived(tripId, true) }
-                            message = archivedText
-                        },
-                    )
+                val buy = if (toBuy) R.string.item_unmark_to_buy else R.string.item_mark_to_buy
+                add(
+                    TripAction(stringResource(buy)) {
+                        menuItem = null
+                        val next = if (toBuy) PackStatus.TO_PACK else PackStatus.TO_BUY
+                        scope.launch { container.trips.setStatus(item.id, next) }
+                    },
+                )
+                if (travellers.isNotEmpty()) {
+                    add(TripAction(stringResource(R.string.trip_assign)) { menuItem = null; assigning = item })
+                }
+                if (item.kind == ItemKind.ITEM) {
+                    add(TripAction(stringResource(R.string.item_change_bag)) { menuItem = null; bagging = item })
                 }
                 add(
-                    TripAction(stringResource(R.string.trip_trash)) {
-                        options = false
+                    TripAction(stringResource(R.string.item_remove)) {
+                        menuItem = null
                         scope.launch {
-                            container.trips.moveToTrash(tripId)
-                            onTrashed(tripId)
+                            container.trips.deleteItem(item.id)
+                            removed = item
                         }
                     },
                 )
             },
-            onDismiss = { options = false },
+            onDismiss = { menuItem = null },
         )
     }
 
-    if (editing) {
-        TripFormSheet(
-            trip = current,
-            copy = false,
-            onSave = { form ->
-                editing = false
-                scope.launch {
-                    val changes = container.trips.recalculationFor(tripId, form.startDate, form.endDate)
-                    if (changes.isEmpty()) {
-                        container.trips.editTrip(
-                            tripId, form.name, form.destination, form.startDate, form.endDate,
-                            TripEdit.Recalculation.NONE,
-                        )
-                    } else {
-                        pendingEdit = Triple(form, changes.count { !it.manual }, changes.count { it.manual })
-                    }
-                }
+    bagging?.let { item ->
+        BagSheet(
+            selected = item.bag,
+            onPick = { bag ->
+                scope.launch { container.trips.setBag(item.id, bag) }
+                bagging = null
             },
-            onDismiss = { editing = false },
-        )
-    }
-
-    pendingEdit?.let { (form, automatic, manual) ->
-        fun finish(recalculate: TripEdit.Recalculation) {
-            pendingEdit = null
-            scope.launch {
-                container.trips.editTrip(
-                    tripId, form.name, form.destination, form.startDate, form.endDate, recalculate,
-                )
-            }
-        }
-        val body = buildList {
-            if (automatic > 0) add(pluralStringResource(R.plurals.recalc_body, automatic, automatic))
-            if (manual > 0) add(pluralStringResource(R.plurals.recalc_manual_body, manual, manual))
-        }.joinToString(" ")
-        ChoiceDialog(
-            title = stringResource(R.string.recalc_title),
-            body = body,
-            choices = buildList {
-                if (automatic > 0) {
-                    val label = if (manual > 0) R.string.recalc_yes_keep_manual else R.string.recalc_yes
-                    add(Choice(stringResource(label), ButtonStyle.INK) { finish(TripEdit.Recalculation.AUTOMATIC) })
-                }
-                if (manual > 0) {
-                    val label = if (automatic > 0) R.string.recalc_all else R.string.recalc_replace_manual
-                    add(Choice(stringResource(label), ButtonStyle.GHOST) { finish(TripEdit.Recalculation.ALL) })
-                }
-                add(Choice(stringResource(R.string.recalc_no), ButtonStyle.GHOST) { finish(TripEdit.Recalculation.NONE) })
-            },
-            // Izmena je već potvrđena; ostaje samo izbor za količine, pa dodir van ne odlučuje.
-            onDismiss = {},
-        )
-    }
-
-    if (copying) {
-        TripFormSheet(
-            trip = current,
-            copy = true,
-            onSave = { form ->
-                copying = false
-                scope.launch {
-                    val id = container.trips.createFromTrip(
-                        tripId, form.name, form.destination, form.startDate, form.endDate,
-                    )
-                    onOpenTrip(id)
-                }
-            },
-            onDismiss = { copying = false },
+            onDismiss = { bagging = null },
         )
     }
 

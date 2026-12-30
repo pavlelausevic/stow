@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package rs.lausevic.stow.ui.screens
 
+import rs.lausevic.stow.ui.components.groupInset
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -105,6 +106,7 @@ fun ShoppingScreen(
                                                 container.trips.setStatus(row.id, PackStatus.TO_PACK)
                                             }
                                         }
+                                        .groupInset()
                                         .padding(vertical = 11.dp),
                                     horizontalArrangement = Arrangement.spacedBy(11.dp),
                                     verticalAlignment = Alignment.Top,

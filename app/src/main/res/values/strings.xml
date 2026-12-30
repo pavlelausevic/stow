@@ -364,4 +364,9 @@
         <item quantity="one">%1$d quantity you set by hand would change too.</item>
         <item quantity="other">%1$d quantities you set by hand would change too.</item>
     </plurals>
+    <string name="item_mark_to_buy">Mark to buy</string>
+    <string name="item_unmark_to_buy">Remove “to buy”</string>
+    <string name="item_change_bag">Change bag</string>
+    <string name="item_remove">Remove</string>
+    <string name="item_removed">%1$s removed</string>
 </resources>

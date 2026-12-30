@@ -9,6 +9,9 @@ import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 import rs.lausevic.stow.data.model.PackStatus
 
+/** Isto što i [TripItemEntity.counted], za upite. */
+private const val COUNTED = "IFNULL(ti.quantityCount, 1) != 0"
+
 @Dao
 interface TripDao {
 
@@ -167,6 +170,9 @@ interface TripDao {
     @Update
     suspend fun updateItems(items: List<TripItemEntity>)
 
+    @Query("UPDATE trip_item SET bag = :bag, updatedAt = :now WHERE id = :id")
+    suspend fun setBag(id: Long, bag: String, now: Long = System.currentTimeMillis())
+
     @Query("DELETE FROM trip_item WHERE id = :id")
     suspend fun deleteItem(id: Long)
 
@@ -206,11 +212,11 @@ interface TripDao {
     @Query(
         """
         SELECT
-          SUM(CASE WHEN ti.packStatus = 'PACKED' THEN 1 ELSE 0 END) AS packed,
-          SUM(CASE WHEN ti.packStatus IN ('PACKED','TO_PACK') THEN 1 ELSE 0 END) AS trackable,
-          SUM(CASE WHEN ti.packStatus = 'TO_BUY' THEN 1 ELSE 0 END) AS toBuy,
-          SUM(CASE WHEN ti.isReturned = 1 THEN 1 ELSE 0 END) AS returned,
-          COUNT(*) AS total
+          SUM(CASE WHEN $COUNTED AND ti.packStatus = 'PACKED' THEN 1 ELSE 0 END) AS packed,
+          SUM(CASE WHEN $COUNTED AND ti.packStatus IN ('PACKED','TO_PACK') THEN 1 ELSE 0 END) AS trackable,
+          SUM(CASE WHEN $COUNTED AND ti.packStatus = 'TO_BUY' THEN 1 ELSE 0 END) AS toBuy,
+          SUM(CASE WHEN $COUNTED AND ti.isReturned = 1 THEN 1 ELSE 0 END) AS returned,
+          SUM(CASE WHEN $COUNTED THEN 1 ELSE 0 END) AS total
         FROM trip_item ti
         JOIN trip_section ts ON ts.id = ti.tripSectionId
         WHERE ts.tripId = :tripId
@@ -221,11 +227,11 @@ interface TripDao {
     @Query(
         """
         SELECT ts.tripId AS tripId,
-          SUM(CASE WHEN ti.packStatus = 'PACKED' THEN 1 ELSE 0 END) AS packed,
-          SUM(CASE WHEN ti.packStatus IN ('PACKED','TO_PACK') THEN 1 ELSE 0 END) AS trackable,
-          SUM(CASE WHEN ti.packStatus = 'TO_BUY' THEN 1 ELSE 0 END) AS toBuy,
-          SUM(CASE WHEN ti.isReturned = 1 THEN 1 ELSE 0 END) AS returned,
-          COUNT(*) AS total
+          SUM(CASE WHEN $COUNTED AND ti.packStatus = 'PACKED' THEN 1 ELSE 0 END) AS packed,
+          SUM(CASE WHEN $COUNTED AND ti.packStatus IN ('PACKED','TO_PACK') THEN 1 ELSE 0 END) AS trackable,
+          SUM(CASE WHEN $COUNTED AND ti.packStatus = 'TO_BUY' THEN 1 ELSE 0 END) AS toBuy,
+          SUM(CASE WHEN $COUNTED AND ti.isReturned = 1 THEN 1 ELSE 0 END) AS returned,
+          SUM(CASE WHEN $COUNTED THEN 1 ELSE 0 END) AS total
         FROM trip_item ti
         JOIN trip_section ts ON ts.id = ti.tripSectionId
         GROUP BY ts.tripId
@@ -240,7 +246,7 @@ interface TripDao {
         FROM trip_item ti
         JOIN trip_section ts ON ts.id = ti.tripSectionId
         JOIN trip t ON t.id = ts.tripId
-        WHERE t.isArchived = 0 AND t.deletedAt IS NULL AND ti.packStatus = 'TO_BUY'
+        WHERE t.isArchived = 0 AND t.deletedAt IS NULL AND ti.packStatus = 'TO_BUY' AND $COUNTED
         ORDER BY ts.title COLLATE NOCASE, ti.title COLLATE NOCASE
         """,
     )

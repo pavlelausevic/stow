@@ -112,6 +112,7 @@ class TripComposer(
 
         val activityKey = activities.associate { it.id to it.ruleKey() }
         val itemOrder = mutableMapOf<Long, Int>()
+        val assignee = tripRepository.defaultAssignee()
         placed.forEach { (pick, item, place) ->
             val sectionId = sectionIds.getValue(place)
             val rule = item.ruleColumns()
@@ -130,6 +131,7 @@ class TripComposer(
                     ruleId = DefaultContent.ruleId(pick.group) { activityKey[it] },
                     ruleArgs = nights?.let { """{"nights":$it}""" },
                     sortOrder = order,
+                    assigneeId = assignee,
                     seedKey = item.translatableSeedKey(),
                 ),
             )

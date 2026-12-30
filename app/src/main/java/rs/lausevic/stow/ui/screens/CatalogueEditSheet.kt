@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package rs.lausevic.stow.ui.screens
 
+import rs.lausevic.stow.ui.components.groupInset
 import rs.lausevic.stow.data.db.ruleColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -204,6 +205,7 @@ fun CatalogueEditSheet(
                             Modifier
                                 .fillMaxWidth()
                                 .clickable { cancel(); onUseExisting(candidate) }
+                                .groupInset()
                                 .padding(vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {

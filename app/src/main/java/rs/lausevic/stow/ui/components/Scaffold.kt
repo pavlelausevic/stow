@@ -96,6 +96,7 @@ fun IconAction(
         modifier = modifier
             .size(48.dp)
             .semantics { contentDescription = description }
+            .clip(StowShapes.pill)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {

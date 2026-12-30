@@ -314,7 +314,10 @@ data class TripItemEntity(
     val seedKey: String? = null,
     val sortOrder: Int = 0,
     val updatedAt: Long = System.currentTimeMillis(),
-)
+) {
+    /** Nula komada: stavka ostaje na listi, ali ne ulazi u zbir, napredak, nabavku ni PDF. */
+    val counted: Boolean get() = quantityCount != 0
+}
 
 /** Zamrznuto pravilo stavke putovanja u kolonskom obliku. */
 fun TripItemEntity.ruleColumns() = QuantityRuleColumns(ruleType, rulePer, rulePlus, ruleCap)

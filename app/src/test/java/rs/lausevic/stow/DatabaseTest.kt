@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 package rs.lausevic.stow
 
+import rs.lausevic.stow.domain.ReturnList
+import rs.lausevic.stow.data.db.TravellerEntity
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -499,6 +501,56 @@ class DatabaseTest {
         assertEquals("skoro isti naziv ide prvi", "Cable", names("Cable").first())
         assertTrue(names("Umbrella").isEmpty())
         assertEquals(names("cab").size, names("cab").toSet().size)
+    }
+
+    @Test
+    fun `Q7 zero pieces stays on the list but counts nowhere`() = runBlocking {
+        val id = tripWith(alwaysGroup(catalogItem("Pasoš"), catalogItem("Kapa")), nights = 3)
+        val (first, second) = db.tripDao().items(id)
+        val zero = TripEdit.step(second, -1, suggested = 1, now = 5)
+        assertEquals(0, zero.quantityCount)
+        assertTrue(zero.quantityManual)
+        assertEquals(1, TripEdit.step(zero, 1, suggested = 1, now = 6).quantityCount)
+
+        db.tripDao().updateItem(zero.copy(packStatus = PackStatus.TO_BUY))
+        val progress = trips.observeProgress(id).first()!!
+        assertEquals(1, progress.total)
+        assertEquals(1, progress.trackable)
+        assertEquals(0, progress.toBuy)
+        assertEquals(1, trips.observeAllProgress().first().single().total)
+        assertTrue(trips.observeShoppingList().first().isEmpty())
+        val back = ReturnList.build(db.tripDao().items(id)) { SectionPhase.RETURN }
+        assertEquals(listOf(first.id), back.included.map { it.id })
+        assertEquals(listOf(second.id), back.notTaken.map { it.id })
+    }
+
+    @Test
+    fun `Q8 a new item belongs to Me, and a copy keeps what was chosen`() = runBlocking {
+        val me = db.travellerDao().insert(TravellerEntity(name = "Ja", seedKey = "traveller_1", sortOrder = 0))
+        val id = tripWith(alwaysGroup(catalogItem("Pasoš")), nights = 3)
+        val item = db.tripDao().items(id).single()
+        assertEquals(me, item.assigneeId)
+
+        trips.addItem(item.tripSectionId, null, "Karta", ItemKind.ITEM, 3)
+        assertEquals(listOf(me, me), db.tripDao().items(id).map { it.assigneeId })
+
+        trips.assignItem(item.id, null)
+        val copy = trips.createFromTrip(id, "Kopija", null, null, null)
+        assertEquals(listOf(null, me), db.tripDao().items(copy).map { it.assigneeId })
+    }
+
+    @Test
+    fun `I1 I2 a removed item comes back as it was, and its bag can be changed`() = runBlocking {
+        val id = tripWith(alwaysGroup(catalogItem("Pasoš"), catalogItem("Kapa")), nights = 3)
+        val before = db.tripDao().items(id)
+        val gone = before.first()
+        trips.deleteItem(gone.id)
+        assertEquals(1, db.tripDao().items(id).size)
+        trips.restoreItem(gone)
+        assertEquals(before, db.tripDao().items(id))
+
+        trips.setBag(gone.id, Bag.CARRY_ON)
+        assertEquals(Bag.CARRY_ON, db.tripDao().items(id).first().bag)
     }
 
     @Test

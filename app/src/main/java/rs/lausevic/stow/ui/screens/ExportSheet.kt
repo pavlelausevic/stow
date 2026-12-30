@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package rs.lausevic.stow.ui.screens
 
+import rs.lausevic.stow.ui.components.groupInset
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -239,6 +240,7 @@ fun ExportSheet(
                 Modifier
                     .fillMaxWidth()
                     .clickable { includeToBuy = !includeToBuy }
+                    .groupInset()
                     .padding(vertical = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(11.dp),
                 verticalAlignment = Alignment.CenterVertically,

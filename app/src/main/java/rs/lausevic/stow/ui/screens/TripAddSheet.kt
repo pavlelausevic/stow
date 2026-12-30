@@ -174,7 +174,7 @@ internal fun TripAddSheet(
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(suggestions.size) { index ->
                         val candidate = suggestions[index]
-                        Box(Modifier.clickable { add(candidate, candidate.name) }) {
+                        Box(Modifier.clip(StowShapes.pill).clickable { add(candidate, candidate.name) }) {
                             Pill(candidate.name, tone = PillTone.ACCENT)
                         }
                     }
@@ -196,7 +196,7 @@ internal fun TripAddSheet(
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(similar.size) { index ->
                         val candidate = similar[index]
-                        Box(Modifier.clickable { add(candidate, candidate.name) }) {
+                        Box(Modifier.clip(StowShapes.pill).clickable { add(candidate, candidate.name) }) {
                             Pill(candidate.name, tone = PillTone.ACCENT)
                         }
                     }
