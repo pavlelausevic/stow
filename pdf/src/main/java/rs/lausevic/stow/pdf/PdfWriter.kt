@@ -84,6 +84,21 @@ class PdfWriter {
         }
 
         /**
+         * Tekstualna niska za metapodatke i opise polja (`/Title`, `/TU`).
+         *
+         * [literal] zamenjuje sve van ASCII-ja razmakom, pa je "Šabac" postajao " abac".
+         * PDF za takav tekst propisuje UTF-16BE sa BOM-om, kao heks nisku.
+         */
+        fun textString(text: String): String {
+            if (text.all { it.code in 32..126 }) return literal(text)
+            return buildString {
+                append("<FEFF")
+                text.forEach { append("%04X".format(it.code)) }
+                append('>')
+            }
+        }
+
+        /**
          * Tekst kao heks niska identifikatora glifova.
          *
          * Ovo je ono što `Identity-H` zaista znači: u toku sadržaja ne stoje slova nego

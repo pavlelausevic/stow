@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package rs.lausevic.stow.ui.screens
 
+import rs.lausevic.stow.ui.components.groupInset
 import android.content.ActivityNotFoundException
 import android.os.Build
 import android.content.Intent
@@ -8,6 +9,9 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,6 +25,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import rs.lausevic.stow.ui.components.TravellerChip
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,7 +37,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import rs.lausevic.stow.AppContainer
 import rs.lausevic.stow.BuildConfig
 import rs.lausevic.stow.R
@@ -67,6 +75,7 @@ fun SettingsScreen(
     route: String,
     onSelectTab: (BottomDestination) -> Unit,
     onOpenLicences: () -> Unit,
+    onOpenDefaults: () -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -80,8 +89,10 @@ fun SettingsScreen(
     val importFailedText = stringResource(R.string.import_failed, "")
     val badFormatText = stringResource(R.string.import_bad_format)
     val noBrowserText = stringResource(R.string.settings_no_browser)
-    val importedFormat = stringResource(R.string.import_done, 0, 0)
+    val importedFormat = stringResource(R.string.import_done)
     val badVersionFormat = stringResource(R.string.import_bad_version, 0)
+    val travellersLockedText = stringResource(R.string.settings_travellers_locked)
+    val travellers = rememberTravellers(container)
 
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json"),
@@ -90,7 +101,11 @@ fun SettingsScreen(
         scope.launch {
             runCatching {
                 val text = container.transfer.export()
-                context.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) }
+                withContext(Dispatchers.IO) {
+                    // "wt": samo "w" kod nekih provajdera ne skraćuje postojeći fajl.
+                    context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray()) }
+                        ?: error(uri.toString())
+                }
             }.onSuccess { message = exportedText }
                 .onFailure { message = exportFailedText + " " + it.message.orEmpty() }
         }
@@ -102,12 +117,15 @@ fun SettingsScreen(
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
             runCatching {
-                val text = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-                    ?: error("empty")
-                container.transfer.import(text)
+                val text = withContext(Dispatchers.IO) {
+                    context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                        ?: error("empty")
+                }
+                // Kopija sa telefona na drugom jeziku donosi i nazive na tom jeziku; ono što
+                // korisnik nije menjao odmah se vraća na jezik aplikacije.
+                container.transfer.import(text).also { container.seed.relocalise() }
             }.onSuccess { result ->
-                message = importedFormat.replaceFirst("0", result.added.toString())
-                    .replaceFirst("0", result.updated.toString())
+                message = importedFormat.format(result.added, result.updated)
             }.onFailure { error ->
                 message = when (error) {
                     is TransferRepository.TooNew ->
@@ -138,10 +156,49 @@ fun SettingsScreen(
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
+            // Ono što se menja često stoji gore: šta ide na putovanje, pa ko putuje.
+            item { SectionHeader(stringResource(R.string.settings_group_lists)) }
+            item {
+                ItemGroup {
+                    SettingRow(
+                        title = stringResource(R.string.settings_defaults),
+                        note = stringResource(R.string.settings_defaults_note),
+                        onClick = onOpenDefaults,
+                    ) { Icon(StowIcons.Chevron, null, tint = StowTheme.state.ink2, modifier = Modifier.size(20.dp)) }
+                }
+            }
+
+            item { SectionHeader(stringResource(R.string.settings_group_travellers)) }
+            item {
+                ItemGroup {
+                    travellers.forEachIndexed { index, traveller ->
+                        if (index > 0) RowDivider()
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .groupInset()
+                                .padding(vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(11.dp),
+                        ) {
+                            TravellerChip(traveller.name)
+                            Text(traveller.name, style = MaterialTheme.typography.titleSmall)
+                        }
+                    }
+                    RowDivider()
+                    // Zaključano: na dodir kaže zašto, umesto da ćuti.
+                    SettingRow(
+                        title = stringResource(R.string.settings_add_traveller),
+                        muted = true,
+                        onClick = { message = travellersLockedText },
+                    ) { Pill(stringResource(R.string.settings_soon)) }
+                }
+            }
+
             item { SectionHeader(stringResource(R.string.settings_group_display)) }
             item {
                 ItemGroup {
-                    Column(Modifier.padding(vertical = 10.dp)) {
+                    Column(Modifier.groupInset().padding(vertical = 10.dp)) {
                         MicroLabel(stringResource(R.string.settings_language))
                         Column(Modifier.padding(top = 7.dp)) {
                             SegmentedControl(
@@ -175,7 +232,7 @@ fun SettingsScreen(
                         )
                     }
                     RowDivider()
-                    Column(Modifier.padding(vertical = 10.dp)) {
+                    Column(Modifier.groupInset().padding(vertical = 10.dp)) {
                         SegmentedControl(
                             options = ThemeChoice.entries,
                             selected = settings.theme,
@@ -190,7 +247,7 @@ fun SettingsScreen(
                         )
                     }
                     RowDivider()
-                    Column(Modifier.padding(vertical = 10.dp)) {
+                    Column(Modifier.groupInset().padding(vertical = 10.dp)) {
                         MicroLabel(stringResource(R.string.settings_default_grouping))
                         Column(Modifier.padding(top = 7.dp)) {
                             SegmentedControl(
@@ -267,19 +324,25 @@ fun SettingsScreen(
                 }
             }
 
-            if (message != null) {
-                item {
-                    Column(Modifier.padding(vertical = 16.dp)) {
-                        Text(
-                            text = message.orEmpty(),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = StowTheme.state.accent,
-                        )
-                    }
-                }
+            item { Column(Modifier.padding(bottom = 88.dp)) {} }
+        }
+        // Poruka lebdi pri dnu ekrana, ne na kraju liste: dodir na red pri vrhu inače
+        // ne bi video odgovor.
+        message?.let { text ->
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = StowTheme.state.onInk,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp)
+                        .clip(rs.lausevic.stow.ui.theme.StowShapes.card)
+                        .background(StowTheme.state.ink)
+                        .clickable { message = null }
+                        .padding(horizontal = 16.dp, vertical = 13.dp),
+                )
             }
-
-            item { Column(Modifier.padding(bottom = 24.dp)) {} }
         }
     }
 
@@ -296,18 +359,24 @@ private fun SettingRow(
     title: String,
     note: String? = null,
     onClick: (() -> Unit)? = null,
+    muted: Boolean = false,
     trailing: @Composable () -> Unit,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
+            .groupInset()
             .padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleSmall)
+            Text(
+                title,
+                style = MaterialTheme.typography.titleSmall,
+                color = if (muted) StowTheme.state.muted else MaterialTheme.colorScheme.onSurface,
+            )
             if (note != null) MicroLabel(note, Modifier.padding(top = 2.dp))
         }
         trailing()

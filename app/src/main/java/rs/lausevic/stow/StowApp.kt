@@ -6,6 +6,7 @@ import android.content.Context
 import rs.lausevic.stow.data.SettingsStore
 import rs.lausevic.stow.data.db.StowDatabase
 import rs.lausevic.stow.data.repo.CatalogRepository
+import rs.lausevic.stow.data.repo.DefaultsRepository
 import rs.lausevic.stow.data.repo.SeedRepository
 import rs.lausevic.stow.data.repo.TransferRepository
 import rs.lausevic.stow.data.repo.TripComposer
@@ -14,7 +15,7 @@ import rs.lausevic.stow.data.repo.TripRepository
 /**
  * Ručna injekcija, bez Hilt-a.
  *
- * Graf je jedna baza, jedan DataStore i četiri repozitorijuma — stane u ovaj fajl.
+ * Graf je jedna baza, jedan DataStore i pet repozitorijuma — stane u ovaj fajl.
  * Hilt bi doneo KSP prolaz i sloj anotacija oko nečega što se ovde pročita za minut,
  * a jedina stvar koju bi dodao je odvezivanje testova od `Application`, što ionako
  * dobijamo time što repozitorijumi primaju DAO-e kroz konstruktor.
@@ -29,7 +30,7 @@ class AppContainer(context: Context) {
     }
 
     val trips: TripRepository by lazy {
-        TripRepository(database.tripDao(), database.templateDao(), database.catalogDao())
+        TripRepository(database.tripDao(), database.catalogDao(), database.defaultsDao(), database)
     }
 
     val seed: SeedRepository by lazy {
@@ -37,21 +38,26 @@ class AppContainer(context: Context) {
             assets = context.assets,
             catalogDao = database.catalogDao(),
             travellerDao = database.travellerDao(),
-            templateDao = database.templateDao(),
+            defaultsDao = database.defaultsDao(),
             tripDao = database.tripDao(),
             settings = settings,
+            database = database,
         )
     }
 
     val composer: TripComposer by lazy {
-        TripComposer(database.tripDao(), database.catalogDao(), seed, trips)
+        TripComposer(database.tripDao(), database.catalogDao(), database.defaultsDao(), seed, trips, database)
+    }
+
+    val defaults: DefaultsRepository by lazy {
+        DefaultsRepository(database.defaultsDao(), database)
     }
 
     val transfer: TransferRepository by lazy {
         TransferRepository(
             catalogDao = database.catalogDao(),
             travellerDao = database.travellerDao(),
-            templateDao = database.templateDao(),
+            defaultsDao = database.defaultsDao(),
             tripDao = database.tripDao(),
             database = database,
         )

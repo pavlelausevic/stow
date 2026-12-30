@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package rs.lausevic.stow.ui.screens
 
+import rs.lausevic.stow.ui.components.groupInset
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,11 +22,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import rs.lausevic.stow.AppContainer
 import rs.lausevic.stow.R
 import rs.lausevic.stow.data.db.CatalogItemEntity
+import rs.lausevic.stow.data.model.Labels
 import rs.lausevic.stow.data.model.CatalogSort
 import rs.lausevic.stow.data.model.ItemKind
 import rs.lausevic.stow.ui.components.BottomDestination
@@ -59,9 +62,9 @@ fun CatalogueScreen(
     var sort by remember { mutableStateOf(CatalogSort.MOST_USED) }
     var editing by remember { mutableStateOf<CatalogItemEntity?>(null) }
     var adding by remember { mutableStateOf(false) }
-    val items by container.catalog.observe(sort).collectAsState(initial = emptyList())
-    val itemCount by container.catalog.observeItemCount().collectAsState(initial = 0)
-    val taskCount by container.catalog.observeTaskCount().collectAsState(initial = 0)
+    val items by remember(sort) { container.catalog.observe(sort) }.collectAsState(initial = emptyList())
+    val itemCount by remember { container.catalog.observeItemCount() }.collectAsState(initial = 0)
+    val taskCount by remember { container.catalog.observeTaskCount() }.collectAsState(initial = 0)
 
     val grouped = remember(items) { items.groupBy { it.defaultSection.orEmpty() } }
 
@@ -69,7 +72,11 @@ fun CatalogueScreen(
         topBar = {
             StowTopBar(
                 title = stringResource(R.string.catalogue_title),
-                subtitle = stringResource(R.string.catalogue_subtitle, itemCount, taskCount),
+                subtitle = stringResource(
+                    R.string.catalogue_subtitle,
+                    pluralStringResource(R.plurals.items_count, itemCount, itemCount),
+                    pluralStringResource(R.plurals.tasks_count, taskCount, taskCount),
+                ),
                 actions = {
                     IconAction(
                         icon = StowIcons.Add,
@@ -142,10 +149,21 @@ fun CatalogueScreen(
     }
 
     if (adding) {
-        CatalogueEditSheet(container = container, existing = null, onDismiss = { adding = false })
+        CatalogueEditSheet(
+            container = container,
+            existing = null,
+            onDismiss = { adding = false },
+            // Umesto bliskog duplikata otvara se postojeća stavka, za izmenu.
+            onUseExisting = { editing = it },
+        )
     }
     editing?.let { item ->
-        CatalogueEditSheet(container = container, existing = item, onDismiss = { editing = null })
+        CatalogueEditSheet(
+            container = container,
+            existing = item,
+            onDismiss = { editing = null },
+            onUseExisting = { editing = it },
+        )
     }
 }
 
@@ -155,6 +173,7 @@ private fun CatalogueRow(item: CatalogItemEntity, onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
+            .groupInset()
             .padding(vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(11.dp),
         verticalAlignment = Alignment.Top,
@@ -189,11 +208,10 @@ private fun CatalogueRow(item: CatalogItemEntity, onClick: () -> Unit) {
 private fun usageLine(item: CatalogItemEntity): String {
     val bag = when (item.kind) {
         ItemKind.TASK -> null
-        ItemKind.ITEM -> when (item.defaultBag) {
-            rs.lausevic.stow.data.model.Bag.CHECKED -> stringResource(R.string.bag_checked)
-            rs.lausevic.stow.data.model.Bag.CARRY_ON -> stringResource(R.string.bag_carry_on)
-            rs.lausevic.stow.data.model.Bag.PERSONAL -> stringResource(R.string.bag_personal)
-            rs.lausevic.stow.data.model.Bag.UNASSIGNED -> null
+        ItemKind.ITEM -> if (item.defaultBag == rs.lausevic.stow.data.model.Bag.UNASSIGNED) {
+            null
+        } else {
+            stringResource(Labels.bag(item.defaultBag))
         }
     }
     val usage = if (item.timesUsed == 0) {

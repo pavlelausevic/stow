@@ -7,7 +7,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.sp
 
@@ -37,8 +36,8 @@ fun nunitoFamily(assets: AssetManager) = FontFamily(
     Font("fonts/nunito_bold.ttf", assets, FontWeight.Bold),
 )
 
-/** Tabularne cifre — sve što stoji u koloni mora da se poklopi. */
-val TabularFigures = FontVariation.Settings()
+/** Cifre iste širine u svim Rubik stilovima: količine i datumi stoje u koloni. */
+private const val TABULAR_FIGURES = "tnum"
 
 private val TrimmedLineHeight = LineHeightStyle(
     alignment = LineHeightStyle.Alignment.Center,
@@ -46,12 +45,13 @@ private val TrimmedLineHeight = LineHeightStyle(
 )
 
 /**
- * Tipografska skala. Naslovi su u rečeničnom slogu — verzal je ostao samo na
- * mikro-oznakama (`labelSmall`), gde radi kao etiketa, a ne kao stil.
+ * Tipografska skala. Sve je u rečeničnom slogu, bez razmaka između slova: verzalne
+ * mikro-oznake sa razmakom su delovale kao mašinski ispis i teško su se čitale.
  */
 fun stowTypography(display: FontFamily, body: FontFamily) = Typography(
     displaySmall = TextStyle(
         fontFamily = display,
+        fontFeatureSettings = TABULAR_FIGURES,
         fontWeight = FontWeight.Bold,
         fontSize = 32.sp,
         lineHeight = 36.sp,
@@ -60,6 +60,7 @@ fun stowTypography(display: FontFamily, body: FontFamily) = Typography(
     ),
     headlineMedium = TextStyle(
         fontFamily = display,
+        fontFeatureSettings = TABULAR_FIGURES,
         fontWeight = FontWeight.SemiBold,
         fontSize = 26.sp,
         lineHeight = 30.sp,
@@ -68,6 +69,7 @@ fun stowTypography(display: FontFamily, body: FontFamily) = Typography(
     ),
     headlineSmall = TextStyle(
         fontFamily = display,
+        fontFeatureSettings = TABULAR_FIGURES,
         fontWeight = FontWeight.SemiBold,
         fontSize = 21.sp,
         lineHeight = 25.sp,
@@ -76,6 +78,7 @@ fun stowTypography(display: FontFamily, body: FontFamily) = Typography(
     ),
     titleMedium = TextStyle(
         fontFamily = display,
+        fontFeatureSettings = TABULAR_FIGURES,
         fontWeight = FontWeight.SemiBold,
         fontSize = 17.sp,
         lineHeight = 22.sp,
@@ -107,22 +110,24 @@ fun stowTypography(display: FontFamily, body: FontFamily) = Typography(
     ),
     labelLarge = TextStyle(
         fontFamily = display,
+        fontFeatureSettings = TABULAR_FIGURES,
         fontWeight = FontWeight.SemiBold,
         fontSize = 15.sp,
         lineHeight = 20.sp,
     ),
     labelMedium = TextStyle(
         fontFamily = display,
+        fontFeatureSettings = TABULAR_FIGURES,
         fontWeight = FontWeight.Medium,
         fontSize = 12.sp,
         lineHeight = 16.sp,
     ),
-    // Mikro-oznaka: verzal sa razmakom. RUČNI, PREDATI, nazivi sekcija.
+    // Mikro-oznaka: nazivi polja i sekcija, brojači, napomene ispod reda.
     labelSmall = TextStyle(
         fontFamily = display,
+        fontFeatureSettings = TABULAR_FIGURES,
         fontWeight = FontWeight.Medium,
-        fontSize = 10.sp,
-        lineHeight = 14.sp,
-        letterSpacing = 1.4.sp,
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
     ),
 )

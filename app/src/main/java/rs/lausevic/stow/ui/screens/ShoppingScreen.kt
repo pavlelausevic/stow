@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package rs.lausevic.stow.ui.screens
 
+import rs.lausevic.stow.ui.components.groupInset
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
@@ -55,7 +57,7 @@ fun ShoppingScreen(
     onSelectTab: (BottomDestination) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    val rows by container.trips.observeShoppingList().collectAsState(initial = emptyList())
+    val rows by remember { container.trips.observeShoppingList() }.collectAsState(initial = emptyList())
     val grouped = remember(rows) { rows.groupBy { it.sectionTitle } }
     val tripCount = remember(rows) { rows.map { it.tripId }.distinct().size }
 
@@ -63,7 +65,11 @@ fun ShoppingScreen(
         topBar = {
             StowTopBar(
                 title = stringResource(R.string.shopping_title),
-                subtitle = stringResource(R.string.shopping_subtitle, rows.size, tripCount),
+                subtitle = stringResource(
+                    R.string.shopping_subtitle,
+                    pluralStringResource(R.plurals.items_count, rows.size, rows.size),
+                    pluralStringResource(R.plurals.trips_count, tripCount, tripCount),
+                ),
             )
         },
         bottomBar = { StowBottomBar(destinations, route, onSelectTab) },
@@ -100,6 +106,7 @@ fun ShoppingScreen(
                                                 container.trips.setStatus(row.id, PackStatus.TO_PACK)
                                             }
                                         }
+                                        .groupInset()
                                         .padding(vertical = 11.dp),
                                     horizontalArrangement = Arrangement.spacedBy(11.dp),
                                     verticalAlignment = Alignment.Top,

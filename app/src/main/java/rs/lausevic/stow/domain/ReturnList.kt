@@ -34,6 +34,11 @@ object ReturnList {
         val notTaken = mutableListOf<TripItemEntity>()
 
         items.forEach { item ->
+            // Nula komada nije poneta ni u jednoj fazi.
+            if (!item.counted) {
+                if (item.kind != ItemKind.TASK) notTaken += item
+                return@forEach
+            }
             when (phaseOf(item)) {
                 SectionPhase.RETURN -> included += item
                 SectionPhase.PACKING, SectionPhase.BOTH -> when {
@@ -46,4 +51,13 @@ object ReturnList {
 
         return Result(included, notTaken)
     }
+
+    /**
+     * Ostavljeno: ono što se prati u povratku, a nije štiklirano. Jedino mesto ovog
+     * pravila — zatvaranje putovanja, pregled povratka i lista putovanja ga svi zovu.
+     * (Ranije je postojao i SQL upit koji nije isključivao zadatke, pa se "zaliti
+     * biljke" brojalo kao zaboravljeno.)
+     */
+    fun leftBehind(items: List<TripItemEntity>, phaseOf: (TripItemEntity) -> SectionPhase): List<TripItemEntity> =
+        build(items, phaseOf).included.filter { !it.isReturned }
 }

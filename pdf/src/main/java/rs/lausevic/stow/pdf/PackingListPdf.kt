@@ -117,7 +117,7 @@ class PackingListPdf(
         )
         writer.writeObject(
             infoId,
-            "<< /Title ${PdfWriter.literal(document.title)} /Producer (Stow) /Creator (Stow) >>",
+            "<< /Title ${PdfWriter.textString(document.title)} /Producer (Stow) /Creator (Stow) >>",
         )
 
         return writer.finish(catalogId, infoId)
@@ -176,11 +176,14 @@ class PackingListPdf(
         val right = layout.pageWidth - layout.margin
 
         if (index == 0) {
+            // Naslov i podnaslov staju levo od pečata; dugačak naziv dobija tri tačke
+            // umesto da pređe preko njega.
+            val headWidth = right - layout.stampWidth - 12 - layout.margin
             val titleTop = layout.pageHeight - layout.margin - (layout.titleSize + 2)
-            text(bold, document.title, layout.margin, titleTop, layout.titleSize)
+            text(bold, bold.ellipsize(document.title, layout.titleSize, headWidth), layout.margin, titleTop, layout.titleSize)
             var line = titleTop - layout.titleSize * 0.82
             document.subtitleLines.forEach {
-                text(body, it, layout.margin, line, 9.0, GREY)
+                text(body, body.ellipsize(it, 9.0, headWidth), layout.margin, line, 9.0, GREY)
                 line -= 12
             }
 
@@ -341,7 +344,7 @@ class PackingListPdf(
             """
             << /Type /Annot /Subtype /Widget /FT /Btn
                /T ${PdfWriter.literal(placed.row.fieldName)}
-               /TU ${PdfWriter.literal(placed.row.title)}
+               /TU ${PdfWriter.textString(placed.row.title)}
                /Ff 0 /F 4
                /Rect [$x $y ${x + layout.boxSize} ${y + layout.boxSize}]
                /AS /Off /V /Off /DV /Off

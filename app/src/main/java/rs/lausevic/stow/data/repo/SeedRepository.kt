@@ -2,23 +2,24 @@
 package rs.lausevic.stow.data.repo
 
 import android.content.res.AssetManager
+import androidx.room.withTransaction
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import rs.lausevic.stow.data.db.withCurrentRule
 import rs.lausevic.stow.data.SettingsStore
 import rs.lausevic.stow.data.db.CatalogDao
 import rs.lausevic.stow.data.db.CatalogItemEntity
-import rs.lausevic.stow.data.db.TemplateDao
+import rs.lausevic.stow.data.db.StowDatabase
+import rs.lausevic.stow.data.db.ActivityEntity
+import rs.lausevic.stow.data.db.DefaultEntryEntity
+import rs.lausevic.stow.data.db.DefaultsDao
 import rs.lausevic.stow.data.db.TripDao
-import rs.lausevic.stow.data.db.TemplateEntity
-import rs.lausevic.stow.data.db.TemplateEntryEntity
-import rs.lausevic.stow.data.db.TemplateSectionEntity
 import rs.lausevic.stow.data.db.TravellerDao
 import rs.lausevic.stow.data.db.TravellerEntity
 import rs.lausevic.stow.data.model.Bag
 import rs.lausevic.stow.data.model.ItemKind
 import rs.lausevic.stow.data.model.RuleType
-import rs.lausevic.stow.data.model.SectionPhase
 import rs.lausevic.stow.domain.TextMatching
 import java.util.Locale
 
@@ -28,7 +29,8 @@ data class SeedFile(
     val travellers: List<SeedTraveller> = emptyList(),
     val sections: List<SeedSection> = emptyList(),
     val items: List<SeedItem> = emptyList(),
-    val templates: List<SeedTemplate> = emptyList(),
+    val activities: List<SeedActivity> = emptyList(),
+    val defaults: List<SeedDefault> = emptyList(),
 )
 
 @Serializable
@@ -56,37 +58,54 @@ data class SeedItem(
 data class SeedRule(val type: String, val per: Int? = null, val plus: Int? = null, val cap: Int? = null)
 
 @Serializable
-data class SeedTemplate(
-    val key: String,
-    val sr: String,
-    val en: String,
-    val descSr: String? = null,
-    val descEn: String? = null,
-    val sections: List<String> = emptyList(),
-)
+data class SeedActivity(val key: String, val sr: String, val en: String)
 
 /**
- * Prvo pokretanje: katalog pre šablona, jer šabloni pokazuju na katalog.
+ * Početni sadržaj jedne grupe: `core` stavke navedenih sekcija pa navedene stavke.
+ * Puni se jednom, i to samo kad je grupa prazna i stiže prvi put (`since` je
+ * `seedVersion` koja ju je uvela); posle toga je grupa korisnikova.
+ */
+@Serializable
+data class SeedDefault(
+    val group: String,
+    val activity: String? = null,
+    val sections: List<String> = emptyList(),
+    val items: List<String> = emptyList(),
+    val since: Int = DEFAULTS_SINCE,
+)
+
+/** `seedVersion` u kojoj je podrazumevani sadržaj zamenio šablone. */
+const val DEFAULTS_SINCE = 3
+
+/**
+ * Prvo pokretanje: katalog pre podrazumevanog sadržaja, jer on pokazuje na katalog.
  *
  * Idempotentno po ključu. `seedVersion` u DataStore-u pamti dokle se stiglo, pa kasnija
  * izdanja mogu da PROŠIRE seed bez diranja onoga što je korisnik u međuvremenu izmenio:
  * postojeći ključ se preskače, nikad ne prepisuje.
+ *
+ * Zasejani redovi dobijaju `updatedAt = 0` ([SEEDED_AT]): nisu korisnikov rad, pa svaka
+ * kopija koja se vraća na sveže instaliran telefon mora biti "novija" od njih. Sa
+ * vremenom instalacije bi lokalni seed pobedio kopiju i vraćanje bi izgubilo brojače
+ * i arhivirane stavke.
  */
 class SeedRepository(
     private val assets: AssetManager,
     private val catalogDao: CatalogDao,
     private val travellerDao: TravellerDao,
-    private val templateDao: TemplateDao,
+    private val defaultsDao: DefaultsDao,
     private val tripDao: TripDao,
     private val settings: SettingsStore,
+    private val database: StowDatabase,
 ) {
 
     private val json = Json { ignoreUnknownKeys = true }
 
     suspend fun applyIfNeeded(): Boolean {
         val file = read()
-        if (settings.currentSeedVersion() >= file.seedVersion) return false
-        apply(file)
+        val from = settings.currentSeedVersion()
+        if (from >= file.seedVersion) return false
+        apply(file, from)
         settings.setSeedVersion(file.seedVersion)
         return true
     }
@@ -104,13 +123,14 @@ class SeedRepository(
      * na oba jezika, pa nema razloga da lista zauvek ostane na jeziku na kom je
      * napravljena. Ono sto je korisnik sam dodao nema kljuc i ne dira se nikad.
      */
-    suspend fun relocalise() {
+    suspend fun relocalise() = database.withTransaction {
         val file = read()
+        adoptTravellers(file)
         val sections = file.sections.associateBy { it.key }
-        val templates = file.templates.associateBy { it.key }
 
         file.items.forEach { seedItem ->
             val existing = catalogDao.bySeedKey(seedItem.key) ?: return@forEach
+            if (existing.userEdited) return@forEach
             val name = seedItem.resolve()
             val note = seedItem.resolveNote()
             val section = sections[seedItem.section]?.resolve()
@@ -127,18 +147,11 @@ class SeedRepository(
             )
         }
 
-        file.templates.forEach { seedTemplate ->
-            val existing = templateDao.bySeedKey(seedTemplate.key) ?: return@forEach
-            val name = seedTemplate.resolve()
-            if (existing.name != name) {
-                templateDao.update(existing.copy(name = name, description = seedTemplate.resolveDescription()))
-            }
-        }
-
-        templateDao.allSections().forEach { section ->
-            val key = section.seedKey ?: return@forEach
-            val title = sections[key]?.resolve() ?: return@forEach
-            if (section.title != title) templateDao.updateSection(section.copy(title = title))
+        file.activities.forEach { seed ->
+            val existing = defaultsDao.activityBySeedKey(seed.key) ?: return@forEach
+            if (existing.userEdited) return@forEach
+            val name = seed.resolve()
+            if (existing.name != name) defaultsDao.updateActivity(existing.copy(name = name))
         }
 
         // Putovanja napravljena pre verzije 2 nemaju `seedKey` na sekcijama: migracija ga
@@ -173,7 +186,6 @@ class SeedRepository(
             val title = sections[section.seedKey ?: return@forEach]?.resolve() ?: return@forEach
             if (section.title != title) tripDao.updateSection(section.copy(title = title))
         }
-        templates.size
     }
 
     fun read(): SeedFile =
@@ -183,20 +195,31 @@ class SeedRepository(
      * Vidljivo modulu radi testova: `applyIfNeeded` cita `seedVersion` iz DataStore-a,
      * koji je procesno globalan, pa test ne bi mogao da krene od praznog stanja.
      */
-    internal suspend fun apply(file: SeedFile) {
+    internal suspend fun apply(file: SeedFile, fromVersion: Int = 0) = database.withTransaction {
         val sections = file.sections.associateBy { it.key }
 
+        adoptTravellers(file)
         file.travellers.forEachIndexed { index, seed ->
-            if (travellerDao.byName(seed.resolve()) == null) {
-                travellerDao.insert(TravellerEntity(name = seed.resolve(), sortOrder = index))
+            if (travellerDao.bySeedKey(seed.key) == null) {
+                travellerDao.insert(
+                    TravellerEntity(
+                        name = seed.resolve(),
+                        seedKey = seed.key,
+                        sortOrder = index,
+                        updatedAt = SEEDED_AT,
+                    ),
+                )
             }
         }
 
         val catalogIds = mutableMapOf<String, Long>()
         file.items.forEach { item ->
-            val existing = catalogDao.bySeedKey(item.key)
+            val existing = catalogDao.bySeedKey(item.key) ?: adoptEditedBeforeV3(item)
             if (existing != null) {
                 catalogIds[item.key] = existing.id
+                // Neizmenjena stavka prati novo seed pravilo (veš i čarape, verzija 4).
+                val upgraded = existing.withCurrentRule()
+                if (upgraded != existing) catalogDao.update(upgraded)
                 return@forEach
             }
             val name = item.resolve()
@@ -216,56 +239,84 @@ class SeedRepository(
                     defaultSection = sectionTitle,
                     note = item.resolveNote(),
                     seedKey = item.key,
+                    updatedAt = SEEDED_AT,
                 ),
             )
             catalogIds[item.key] = id
         }
 
-        file.templates.forEachIndexed { templateIndex, template ->
-            if (templateDao.bySeedKey(template.key) != null) return@forEachIndexed
-            val templateId = templateDao.insert(
-                TemplateEntity(
-                    name = template.resolve(),
-                    description = template.resolveDescription(),
-                    seedKey = template.key,
-                    isBuiltIn = true,
-                    sortOrder = templateIndex,
-                ),
-            )
-
-            template.sections.forEachIndexed { sectionIndex, sectionKey ->
-                val section = sections[sectionKey] ?: return@forEachIndexed
-                val sectionId = templateDao.insertSection(
-                    TemplateSectionEntity(
-                        templateId = templateId,
-                        title = section.resolve(),
-                        seedKey = section.key,
-                        phase = runCatching { SectionPhase.valueOf(section.phase) }
-                            .getOrDefault(SectionPhase.PACKING),
-                        sortOrder = sectionIndex,
+        file.activities.forEachIndexed { index, seed ->
+            if (defaultsDao.activityBySeedKey(seed.key) == null) {
+                defaultsDao.insertActivity(
+                    ActivityEntity(
+                        name = seed.resolve(),
+                        seedKey = seed.key,
+                        sortOrder = index,
+                        updatedAt = SEEDED_AT,
                     ),
                 )
+            }
+        }
 
-                // Samo `core` stavke ulaze uz sekciju. Ostale čekaju pravilo čarobnjaka —
-                // inače bi kupaći kostim bio na svakom poslovnom putu u decembru.
-                file.items
-                    .filter { it.section == sectionKey && it.core }
-                    .forEachIndexed { entryIndex, item ->
-                        val catalogId = catalogIds[item.key] ?: return@forEachIndexed
-                        templateDao.insertEntry(
-                            TemplateEntryEntity(
-                                sectionId = sectionId,
-                                catalogItemId = catalogId,
-                                sortOrder = entryIndex,
-                            ),
-                        )
-                    }
+        file.defaults.forEach { seed ->
+            if (fromVersion >= seed.since) return@forEach
+            val activityId = seed.activity?.let { defaultsDao.activityBySeedKey(it)?.id ?: return@forEach }
+            if (defaultsDao.countInGroup(seed.group, activityId) > 0) return@forEach
+            // Samo `core` stavke ulaze uz sekciju. Ostale čekaju da ih grupa navede po
+            // ključu — inače bi kupaći kostim bio na svakom poslovnom putu u decembru.
+            val keys = seed.sections.flatMap { section ->
+                file.items.filter { it.section == section && it.core }.map { it.key }
+            } + seed.items
+            keys.distinct().forEachIndexed { order, key ->
+                val catalogId = catalogIds[key] ?: return@forEachIndexed
+                defaultsDao.insertEntry(
+                    DefaultEntryEntity(
+                        groupKey = seed.group,
+                        activityId = activityId,
+                        catalogItemId = catalogId,
+                        sortOrder = order,
+                        updatedAt = SEEDED_AT,
+                    ),
+                )
             }
         }
     }
 
+    /**
+     * Putnik iz seed-a koji još nema ključ (napravljen pre šeme 3) dobija ga po nazivu
+     * na bilo kom od dva jezika. Bez ovoga bi "Ja" i "Me" posle promene jezika ili
+     * uvoza sa drugog telefona bili dva putnika.
+     */
+    private suspend fun adoptTravellers(file: SeedFile) {
+        file.travellers.forEach { seed ->
+            if (travellerDao.bySeedKey(seed.key) != null) return@forEach
+            val match = listOf(seed.sr, seed.en).firstNotNullOfOrNull { name ->
+                travellerDao.byName(name)?.takeIf { it.seedKey == null }
+            } ?: return@forEach
+            travellerDao.update(match.copy(seedKey = seed.key))
+        }
+    }
+
+    /**
+     * Do šeme 3 izmena je brisala `seedKey`. Takva stavka se ovde nalazi po nazivu (na
+     * oba jezika), vraća joj se ključ i ostaje označena kao korisnikova — inače bi je
+     * novi seed dodao još jednom. Stavka kojoj je i naziv promenjen se ne može prepoznati.
+     */
+    private suspend fun adoptEditedBeforeV3(item: SeedItem): CatalogItemEntity? {
+        val names = setOf(TextMatching.normalize(item.sr), TextMatching.normalize(item.en))
+        val match = names.firstNotNullOfOrNull { name ->
+            catalogDao.allByNormalizedName(name).firstOrNull { it.seedKey == null }
+        } ?: return null
+        val adopted = match.copy(seedKey = item.key, userEdited = true)
+        catalogDao.update(adopted)
+        return adopted
+    }
+
     companion object {
         const val SEED_PATH = "seed/seed.json"
+
+        /** `updatedAt` zasejanog reda: stariji od svega što je korisnik ikad uradio. */
+        const val SEEDED_AT = 0L
 
         /** Srpski je jezik razvoja; sve što nije `sr` dobija engleski. */
         fun isSerbian(): Boolean = Locale.getDefault().language.lowercase(Locale.ROOT) == "sr"
@@ -276,5 +327,4 @@ private fun SeedTraveller.resolve() = if (SeedRepository.isSerbian()) sr else en
 private fun SeedSection.resolve() = if (SeedRepository.isSerbian()) sr else en
 private fun SeedItem.resolve() = if (SeedRepository.isSerbian()) sr else en
 private fun SeedItem.resolveNote() = if (SeedRepository.isSerbian()) noteSr else noteEn
-private fun SeedTemplate.resolve() = if (SeedRepository.isSerbian()) sr else en
-private fun SeedTemplate.resolveDescription() = if (SeedRepository.isSerbian()) descSr else descEn
+private fun SeedActivity.resolve() = if (SeedRepository.isSerbian()) sr else en

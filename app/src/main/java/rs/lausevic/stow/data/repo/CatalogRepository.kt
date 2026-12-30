@@ -49,6 +49,22 @@ class CatalogRepository(
     }
 
     /**
+     * Upozorenje za NOVU stavku kataloga: najpre skoro isti nazivi ([similarTo]), pa oni koji
+     * uneto sadrže ([matching]). Bez drugog, "Sock" prođe pored "Socks" (sličnost 0,80).
+     */
+    suspend fun alreadyThere(name: String): List<CatalogItemEntity> =
+        (similarTo(name) + matching(name))
+            .distinctBy { it.id }
+            .take(TextMatching.MAX_SUGGESTIONS)
+
+    /**
+     * Ista stavka po nazivu (bez dijakritike, razmaka i velikih slova), samo aktivna.
+     * Ručni unos na putovanju se vezuje za nju umesto da pravi duplikat u katalogu.
+     */
+    suspend fun exactMatch(name: String): CatalogItemEntity? =
+        catalogDao.allByNormalizedName(TextMatching.normalize(name)).firstOrNull { !it.isArchived }
+
+    /**
      * Katalog po delu naziva, bez dijakritike — za **biranje**, ne za otkrivanje duplikata.
      *
      * [similarTo] odgovara na pitanje „jesi li ovo već uneo?" i zato traži skoro identičan
@@ -93,8 +109,8 @@ class CatalogRepository(
     }
 
     /**
-     * Izmena briše `seedKey`: od trenutka kada je korisnik dirao stavku, naziv je njegov
-     * i ne sme više da se prevodi pri promeni jezika.
+     * Izmena označava stavku kao korisnikovu (`userEdited`): naziv se više ne prevodi pri
+     * promeni jezika. `seedKey` OSTAJE, jer je identitet za sledeći seed i za uvoz.
      */
     suspend fun update(
         item: CatalogItemEntity,
@@ -120,7 +136,7 @@ class CatalogRepository(
                 defaultSection = section,
                 note = note?.takeIf { it.isNotBlank() },
                 photoPath = photoPath,
-                seedKey = null,
+                userEdited = true,
                 updatedAt = System.currentTimeMillis(),
             ),
         )

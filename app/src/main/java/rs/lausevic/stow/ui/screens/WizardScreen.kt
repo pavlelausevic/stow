@@ -1,62 +1,73 @@
 // SPDX-License-Identifier: Apache-2.0
 package rs.lausevic.stow.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import rs.lausevic.stow.AppContainer
 import rs.lausevic.stow.R
 import rs.lausevic.stow.data.model.Accommodation
-import rs.lausevic.stow.data.model.TripActivity
-import rs.lausevic.stow.domain.WizardRules
+import rs.lausevic.stow.data.model.ItemKind
+import rs.lausevic.stow.data.model.PackStatus
 import rs.lausevic.stow.data.repo.TripComposer
+import rs.lausevic.stow.domain.MonthGrid
+import rs.lausevic.stow.domain.TripFields
 import rs.lausevic.stow.ui.components.ButtonStyle
-import rs.lausevic.stow.ui.components.FieldBox
 import rs.lausevic.stow.ui.components.MicroLabel
 import rs.lausevic.stow.ui.components.ProgressStrip
 import rs.lausevic.stow.ui.components.SegmentedControl
+import rs.lausevic.stow.ui.components.StateBox
 import rs.lausevic.stow.ui.components.StowButton
 import rs.lausevic.stow.ui.components.StowScreen
+import rs.lausevic.stow.ui.components.JustifiedFlow
+import rs.lausevic.stow.ui.components.StowTextField
 import rs.lausevic.stow.ui.components.StowTopBar
+import rs.lausevic.stow.ui.components.TripDatesPicker
+import rs.lausevic.stow.ui.components.UnsavedChangesDialog
 import rs.lausevic.stow.ui.theme.StowShapes
 import rs.lausevic.stow.ui.theme.StowTheme
 import java.time.LocalDate
 
 private const val STEPS = 3
+private const val DEFAULT_NIGHTS = "7"
+private val DEFAULT_ACCOMMODATION = Accommodation.APARTMENT
 
 /**
- * Čarobnjak. Pravila se prikazuju PRE generisanja, ne posle.
+ * Čarobnjak. Šta će biti na listi vidi se PRE pravljenja, po grupama podrazumevanog
+ * sadržaja, i to iz iste funkcije koja pravi listu.
  *
- * To je cela razlika u odnosu na AI konkurenciju: lista se ne pojavljuje kao pogodak
- * nego kao ishod odgovora koje vidiš i možeš da promeniš.
+ * Napuštanje sa izmenjenim unosom (Nazad na prvom koraku, strelica u zaglavlju) nikad
+ * ne odbacuje tiho: pita Sačuvaj / Odbaci / Nastavi. Nazad na kasnijem koraku vraća
+ * korak, kao i dugme Nazad.
  */
 @Composable
 fun WizardScreen(
@@ -65,26 +76,67 @@ fun WizardScreen(
     onCreated: (Long) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    var step by remember { mutableIntStateOf(0) }
-    var name by remember { mutableStateOf("") }
-    var destination by remember { mutableStateOf("") }
-    var accommodation by remember { mutableStateOf(Accommodation.APARTMENT) }
-    var nightsText by remember { mutableStateOf("7") }
-    var activities by remember { mutableStateOf(emptySet<TripActivity>()) }
+    val today = remember { LocalDate.now() }
+    var step by rememberSaveable { mutableIntStateOf(0) }
+    var name by rememberSaveable { mutableStateOf("") }
+    var destination by rememberSaveable { mutableStateOf("") }
+    var accommodation by rememberSaveable { mutableStateOf(DEFAULT_ACCOMMODATION) }
+    var nightsText by rememberSaveable { mutableStateOf(DEFAULT_NIGHTS) }
+    var startDay by rememberSaveable { mutableStateOf(today.toEpochDay()) }
+    var activityIds by rememberSaveable { mutableStateOf(emptyList<Long>()) }
+    var empty by rememberSaveable { mutableStateOf(false) }
     var working by remember { mutableStateOf(false) }
+    var leaving by remember { mutableStateOf(false) }
 
-    val nights = nightsText.toIntOrNull()?.takeIf { it in 1..365 }
-    val rules = remember(accommodation, nights, activities) {
-        WizardRules.rulesFor(WizardRules.Answers(accommodation, nights, activities))
+    val activities by remember { container.defaults.observeActivities() }.collectAsState(initial = emptyList())
+    val entries by remember { container.defaults.observeEntries() }.collectAsState(initial = emptyList())
+    val catalog by remember { container.catalog.observeAll() }.collectAsState(initial = emptyList())
+
+    val nights = TripFields.nights(nightsText)
+    val start = LocalDate.ofEpochDay(startDay)
+    val canSave = TripFields.canSave(name, destination, nightsText)
+    val dirty = TripFields.hasName(name, destination) || accommodation != DEFAULT_ACCOMMODATION || nightsText != DEFAULT_NIGHTS ||
+        startDay != today.toEpochDay() || activityIds.isNotEmpty() || empty
+
+    fun create() {
+        if (working || !canSave) return
+        working = true
+        val dates = MonthGrid.dates(start, nights)
+        scope.launch {
+            val id = container.composer.compose(
+                TripComposer.Request(
+                    name = TripFields.name(name, destination),
+                    destination = TripFields.destination(destination),
+                    startDate = dates?.first,
+                    endDate = dates?.second,
+                    accommodation = accommodation,
+                    activityIds = activityIds,
+                    empty = empty,
+                ),
+            )
+            onCreated(id)
+        }
     }
-    val nameOk = name.isNotBlank() || destination.isNotBlank()
+
+    fun requestLeave() = if (dirty) leaving = true else onBack()
+    fun back() = if (step > 0) step-- else requestLeave()
+
+    BackHandler(onBack = ::back)
+    if (leaving) {
+        UnsavedChangesDialog(
+            title = stringResource(R.string.wizard_leave_title),
+            onSave = if (canSave) ({ leaving = false; create() }) else null,
+            onDiscard = { leaving = false; onBack() },
+            onKeepEditing = { leaving = false },
+        )
+    }
 
     StowScreen(
         topBar = {
             StowTopBar(
                 title = stringResource(R.string.wizard_title),
                 subtitle = stringResource(R.string.wizard_step, step + 1, STEPS),
-                onBack = onBack,
+                onBack = ::requestLeave,
             )
         },
     ) {
@@ -99,17 +151,18 @@ fun WizardScreen(
                 Modifier
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
-                    .padding(top = 16.dp),
+                    .padding(top = 16.dp, bottom = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 when (step) {
                     0 -> {
-                        TextFieldBox(
+                        StowTextField(
                             label = stringResource(R.string.wizard_destination),
                             value = destination,
                             onValueChange = { destination = it },
+                            autoFocus = destination.isEmpty() && name.isEmpty(),
                         )
-                        TextFieldBox(
+                        StowTextField(
                             label = stringResource(R.string.wizard_name),
                             value = name,
                             onValueChange = { name = it },
@@ -127,46 +180,38 @@ fun WizardScreen(
                         }
                     }
 
-                    1 -> {
-                        TextFieldBox(
-                            label = stringResource(R.string.wizard_nights),
-                            value = nightsText,
-                            onValueChange = { text -> nightsText = text.filter { it.isDigit() }.take(3) },
-                            numeric = true,
-                        )
-                        if (nights == null) {
-                            Text(
-                                text = stringResource(R.string.error_nights_range),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = StowTheme.state.alert,
-                            )
-                        }
-                        Text(
-                            text = stringResource(R.string.wizard_no_dates),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = StowTheme.state.ink2,
-                        )
-                    }
+                    1 -> TripDatesPicker(
+                        nightsText = nightsText,
+                        onNightsText = { nightsText = it },
+                        start = start,
+                        onStart = { startDay = it.toEpochDay() },
+                        today = today,
+                    )
 
                     else -> {
-                        MicroLabel(stringResource(R.string.wizard_activities))
-                        FlowRow(
-                            Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            TripActivity.entries.forEach { activity ->
-                                val on = activity in activities
-                                ActivityChip(
-                                    label = activityLabel(activity),
-                                    selected = on,
-                                    onClick = {
-                                        activities = if (on) activities - activity else activities + activity
-                                    },
-                                )
-                            }
+                        EmptyListToggle(empty) { empty = !empty }
+                        if (!empty) {
+                            MicroLabel(stringResource(R.string.wizard_activities))
+                            ActivityChips(
+                                options = activities.map { it.id to it.name },
+                                selected = activityIds.toSet(),
+                                onToggle = { id ->
+                                    activityIds = if (id in activityIds) activityIds - id else activityIds + id
+                                },
+                            )
                         }
-                        RulePreview(rules)
+                        GroupPreview(
+                            preview = if (empty) {
+                                emptyList()
+                            } else {
+                                TripComposer.preview(
+                                    TripComposer.answers(accommodation, nights, activityIds, activities),
+                                    entries,
+                                    catalog,
+                                )
+                            },
+                            activities = activities,
+                        )
                     }
                 }
             }
@@ -179,39 +224,23 @@ fun WizardScreen(
             ) {
                 StowButton(
                     text = stringResource(R.string.wizard_back),
-                    onClick = { if (step == 0) onBack() else step-- },
+                    onClick = ::back,
                     style = ButtonStyle.GHOST,
                     modifier = Modifier.weight(1f),
                 )
                 StowButton(
-                    text = if (step == STEPS - 1) {
-                        stringResource(R.string.wizard_compose)
-                    } else {
-                        stringResource(R.string.wizard_next)
+                    text = when {
+                        step < STEPS - 1 -> stringResource(R.string.wizard_next)
+                        empty -> stringResource(R.string.wizard_create_empty)
+                        else -> stringResource(R.string.wizard_compose)
                     },
-                    onClick = {
-                        if (step < STEPS - 1) {
-                            step++
-                        } else if (!working) {
-                            working = true
-                            scope.launch {
-                                val today = LocalDate.now().toEpochDay()
-                                val id = container.composer.compose(
-                                    TripComposer.Request(
-                                        name = name.ifBlank { destination },
-                                        destination = destination.ifBlank { null },
-                                        startDate = nights?.let { today },
-                                        endDate = nights?.let { today + it },
-                                        accommodation = accommodation,
-                                        activities = activities,
-                                    ),
-                                )
-                                onCreated(id)
-                            }
-                        }
-                    },
+                    onClick = { if (step < STEPS - 1) step++ else create() },
                     style = ButtonStyle.ACCENT,
-                    enabled = if (step == 0) nameOk else !working,
+                    enabled = when (step) {
+                        0 -> TripFields.hasName(name, destination)
+                        1 -> TripFields.nightsValid(nightsText)
+                        else -> canSave && !working
+                    },
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -219,9 +248,66 @@ fun WizardScreen(
     }
 }
 
-/** Pregled pravila koja će se primeniti. Ista funkcija koja i generiše. */
+/** Prekidač "prazna lista": putovanje bez podrazumevanog sadržaja, sve se dodaje ručno. */
 @Composable
-private fun RulePreview(rules: List<WizardRules.Rule>) {
+private fun EmptyListToggle(on: Boolean, onToggle: () -> Unit) {
+    val c = StowTheme.state
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(StowShapes.card)
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, c.line, StowShapes.card)
+            .clickable(onClick = onToggle)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.wizard_empty_list), style = MaterialTheme.typography.titleSmall)
+            MicroLabel(stringResource(R.string.wizard_empty_list_note), Modifier.padding(top = 2.dp))
+        }
+        StateBox(status = if (on) PackStatus.PACKED else PackStatus.TO_PACK, kind = ItemKind.ITEM)
+    }
+}
+
+/**
+ * Čipovi aktivnosti poravnati na obe margine: svaki red se raširi do pune širine, pa
+ * desna ivica nije nazubljena.
+ */
+@Composable
+private fun ActivityChips(
+    options: List<Pair<Long, String>>,
+    selected: Set<Long>,
+    onToggle: (Long) -> Unit,
+) {
+    val c = StowTheme.state
+    JustifiedFlow(spacing = 6.dp, rowSpacing = 6.dp, modifier = Modifier.fillMaxWidth()) {
+        options.forEach { (id, label) ->
+            val on = id in selected
+            Text(
+                text = label,
+                style = MaterialTheme.typography.titleSmall,
+                color = if (on) c.accent else c.ink2,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                modifier = Modifier
+                    .clip(StowShapes.pill)
+                    .background(if (on) c.accentSoft else MaterialTheme.colorScheme.surface)
+                    .border(1.dp, if (on) c.accent else c.line2, StowShapes.pill)
+                    .clickable { onToggle(id) }
+                    .padding(horizontal = 14.dp, vertical = 11.dp),
+            )
+        }
+    }
+}
+
+/** Šta ide na listu, po grupama: ista funkcija koja i pravi listu. */
+@Composable
+private fun GroupPreview(
+    preview: List<TripComposer.GroupPreview>,
+    activities: List<rs.lausevic.stow.data.db.ActivityEntity>,
+) {
     val c = StowTheme.state
     Column(
         Modifier
@@ -234,89 +320,32 @@ private fun RulePreview(rules: List<WizardRules.Rule>) {
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         MicroLabel(stringResource(R.string.wizard_rules_preview), color = c.accent)
-        rules.forEach { rule ->
+        if (preview.isEmpty()) {
             Text(
-                text = ruleSentence(rule.id),
+                stringResource(R.string.wizard_empty_preview),
                 style = MaterialTheme.typography.bodySmall,
                 color = c.ink2,
             )
         }
-    }
-}
-
-@Composable
-fun ruleSentence(ruleId: String?): String = when (ruleId) {
-    WizardRules.RULE_CORE -> stringResource(R.string.rule_core)
-    WizardRules.RULE_HOTEL -> stringResource(R.string.rule_accommodation_hotel)
-    WizardRules.RULE_APARTMENT, WizardRules.RULE_CAMPING ->
-        stringResource(R.string.rule_accommodation_apartment)
-    WizardRules.RULE_NIGHTS_GTE5 -> stringResource(R.string.rule_nights_gte5)
-    WizardRules.RULE_NIGHTS_GTE14 -> stringResource(R.string.rule_nights_gte14)
-    WizardRules.RULE_BEACH -> stringResource(R.string.rule_activity_beach)
-    WizardRules.RULE_HIKING -> stringResource(R.string.rule_activity_hiking)
-    WizardRules.RULE_BUSINESS -> stringResource(R.string.rule_activity_business)
-    WizardRules.RULE_DRIVING -> stringResource(R.string.rule_activity_driving)
-    WizardRules.RULE_GYM -> stringResource(R.string.rule_activity_gym)
-    WizardRules.RULE_FORMAL -> stringResource(R.string.rule_activity_formal)
-    null -> stringResource(R.string.why_manual)
-    else -> stringResource(R.string.why_template)
-}
-
-@Composable
-fun accommodationLabel(accommodation: Accommodation): String = when (accommodation) {
-    Accommodation.HOTEL -> stringResource(R.string.accommodation_hotel)
-    Accommodation.APARTMENT -> stringResource(R.string.accommodation_apartment)
-    Accommodation.CAMPING -> stringResource(R.string.accommodation_camping)
-    Accommodation.FAMILY -> stringResource(R.string.accommodation_family)
-}
-
-@Composable
-private fun activityLabel(activity: TripActivity): String = when (activity) {
-    TripActivity.BEACH -> stringResource(R.string.activity_beach)
-    TripActivity.HIKING -> stringResource(R.string.activity_hiking)
-    TripActivity.BUSINESS -> stringResource(R.string.activity_business)
-    TripActivity.DRIVING -> stringResource(R.string.activity_driving)
-    TripActivity.GYM -> stringResource(R.string.activity_gym)
-    TripActivity.FORMAL -> stringResource(R.string.activity_formal)
-}
-
-@Composable
-private fun ActivityChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    val c = StowTheme.state
-    Text(
-        text = label,
-        style = MaterialTheme.typography.titleSmall,
-        color = if (selected) c.accent else c.ink2,
-        modifier = Modifier
-            .clip(StowShapes.pill)
-            .background(if (selected) c.accentSoft else MaterialTheme.colorScheme.surface)
-            .border(1.dp, if (selected) c.accent else c.line2, StowShapes.pill)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 15.dp, vertical = 11.dp),
-    )
-}
-
-@Composable
-private fun TextFieldBox(
-    label: String,
-    value: String,
-    onValueChange: (String) -> Unit,
-    numeric: Boolean = false,
-) {
-    val c = StowTheme.state
-    FieldBox(label = label, modifier = Modifier.fillMaxWidth()) {
-        BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
-            textStyle = LocalTextStyle.current.merge(
-                MaterialTheme.typography.titleSmall.copy(color = MaterialTheme.colorScheme.onSurface),
-            ),
-            singleLine = true,
-            cursorBrush = SolidColor(c.accent),
-            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                keyboardType = if (numeric) KeyboardType.Number else KeyboardType.Text,
-            ),
-            modifier = Modifier.fillMaxWidth(),
+        preview.forEach { row ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = groupName(row.group, activities),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = c.ink,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = pluralStringResource(R.plurals.items_count, row.count, row.count),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = c.ink2,
+                )
+            }
+        }
+        Text(
+            stringResource(R.string.wizard_preview_note),
+            style = MaterialTheme.typography.bodySmall,
+            color = c.muted,
         )
     }
 }

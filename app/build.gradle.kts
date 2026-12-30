@@ -28,9 +28,8 @@ android {
         applicationId = "rs.lausevic.stow"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        versionCode = 2
+        versionName = "1.1.0"
         resourceConfigurations += setOf("en", "b+sr+Latn")
     }
 
@@ -69,6 +68,13 @@ android {
         buildConfig = true
     }
 
+    // Izvezene šeme su ulaz za MigrationTestHelper u unit testovima. Robolectric čita
+    // assets testirane varijante, ne `test` izvora, pa idu u debug (release ih nema).
+    sourceSets {
+        getByName("debug") {
+            assets.srcDir("$projectDir/schemas")
+        }
+    }
     testOptions {
         unitTests.isIncludeAndroidResources = true
     }
@@ -88,7 +94,6 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.ktx)
-    implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.navigation.compose)
 
     implementation(platform(libs.androidx.compose.bom))
@@ -110,12 +115,6 @@ dependencies {
     testImplementation(libs.androidx.room.testing)
     testImplementation(libs.androidx.junit)
 
-    androidTestImplementation(libs.androidx.junit)
-    androidTestImplementation(libs.androidx.espresso.core)
-    androidTestImplementation(platform(libs.androidx.compose.bom))
-    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
-    androidTestImplementation(libs.androidx.room.testing)
-    debugImplementation(libs.androidx.compose.ui.test.manifest)
 }
 
 /*
@@ -190,7 +189,8 @@ androidComponents {
         // `matching` je lenj: ime zadatka za varijantu ne mora da postoji u trenutku
         // konfiguracije, a i dalje hocemo da `assemble` padne pre nego sto APK nastane.
         val assembleName = "assemble${variant.name.replaceFirstChar { it.uppercase() }}"
-        tasks.matching { it.name == assembleName || it.name == "check" }
+        val bundleName = "bundle${variant.name.replaceFirstChar { it.uppercase() }}"
+        tasks.matching { it.name == assembleName || it.name == bundleName || it.name == "check" }
             .configureEach { dependsOn(verify) }
     }
 }

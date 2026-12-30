@@ -16,8 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,7 +30,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
@@ -42,8 +39,13 @@ import rs.lausevic.stow.data.db.CatalogItemEntity
 import rs.lausevic.stow.data.db.TripSectionEntity
 import rs.lausevic.stow.data.model.ItemKind
 import rs.lausevic.stow.data.model.SectionPhase
+import rs.lausevic.stow.ui.components.StowSheet
+import rs.lausevic.stow.ui.components.Choice
+import rs.lausevic.stow.ui.components.ChoiceDialog
+import rs.lausevic.stow.data.model.Bag
+import rs.lausevic.stow.data.model.QuantityRule
 import rs.lausevic.stow.ui.components.ButtonStyle
-import rs.lausevic.stow.ui.components.FieldBox
+import rs.lausevic.stow.ui.components.StowTextField
 import rs.lausevic.stow.ui.components.FilterRow
 import rs.lausevic.stow.ui.components.MicroLabel
 import rs.lausevic.stow.ui.components.Pill
@@ -74,7 +76,7 @@ internal fun TripAddSheet(
 ) {
     val c = StowTheme.state
     val scope = rememberCoroutineScope()
-    val suggestions by container.trips.observeSuggestions(tripId)
+    val suggestions by remember(tripId) { container.trips.observeSuggestions(tripId) }
         .collectAsState(initial = emptyList())
 
     var name by remember { mutableStateOf("") }
@@ -90,133 +92,162 @@ internal fun TripAddSheet(
     }
 
     val addedText = stringResource(R.string.trip_add_done)
+    val alreadyText = stringResource(R.string.trip_add_already)
     val defaultSection = stringResource(R.string.section_default)
 
+    // Ručno ukucana stavka koja još nije u katalogu: pita se da li ide i u katalog.
+    var asking by remember { mutableStateOf<String?>(null) }
+    var closeAfterAdd by remember { mutableStateOf(false) }
+
     fun add(catalogItem: CatalogItemEntity?, title: String) {
+        val chosenKind = kind
+        val chosenSection = section
         scope.launch {
             // Putovanje napravljeno "ni od čega" nema nijednu sekciju. Prva dodata stavka
             // je pravi trenutak da se napravi — dugme koje ne radi ništa je gore.
-            val targetId = section?.id
+            val targetId = chosenSection?.id
                 ?: container.trips.addSection(tripId, defaultSection, SectionPhase.PACKING)
-            container.trips.addItem(targetId, catalogItem, title, kind, nights)
-            onAdded(addedText)
+            val added = container.trips.addItem(targetId, catalogItem, title, chosenKind, nights)
+            onAdded(if (added) addedText else alreadyText)
+            if (closeAfterAdd) onDismiss()
         }
         name = ""
         similar = emptyList()
     }
 
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(Color(0x85101211))
-            .clickable(onClick = onDismiss),
-        contentAlignment = Alignment.BottomCenter,
-    ) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
-                .clip(StowShapes.sheet)
-                .background(MaterialTheme.colorScheme.surface)
-                .padding(horizontal = 18.dp, vertical = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(
-                stringResource(R.string.trip_add_item),
-                style = MaterialTheme.typography.headlineSmall,
-            )
+    /** Slobodan unos: ista stavka iz kataloga (bez duplikata) ili pitanje "i u katalog?". */
+    fun addTyped(close: Boolean) {
+        val title = name.trim()
+        if (title.isEmpty()) return
+        closeAfterAdd = close
+        scope.launch {
+            val existing = container.catalog.exactMatch(title)
+            if (existing != null) add(existing, existing.name) else asking = title
+        }
+    }
 
-            if (suggestions.isNotEmpty()) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    MicroLabel(stringResource(R.string.trip_add_often))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(suggestions.size) { index ->
-                            val candidate = suggestions[index]
-                            Box(Modifier.clickable { add(candidate, candidate.name) }) {
-                                Pill(candidate.name, tone = PillTone.ACCENT)
-                            }
-                        }
-                    }
-                }
-            }
-
-            FieldBox(
-                label = stringResource(R.string.catalogue_field_name),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                BasicTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    textStyle = LocalTextStyle.current.merge(
-                        MaterialTheme.typography.titleSmall.copy(
-                            color = MaterialTheme.colorScheme.onSurface,
-                        ),
-                    ),
-                    singleLine = true,
-                    cursorBrush = SolidColor(c.accent),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-
-            if (similar.isNotEmpty()) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    MicroLabel(stringResource(R.string.trip_add_from_catalogue))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(similar.size) { index ->
-                            val candidate = similar[index]
-                            Box(Modifier.clickable { add(candidate, candidate.name) }) {
-                                Pill(candidate.name, tone = PillTone.ACCENT)
-                            }
-                        }
-                    }
-                }
-            }
-
-            if (sections.size > 1) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    MicroLabel(stringResource(R.string.trip_add_section))
-                    FilterRow(
-                        options = sections,
-                        selected = section ?: sections.first(),
-                        label = { it.title },
-                        onSelect = { section = it },
-                    )
-                }
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                MicroLabel(stringResource(R.string.trip_add_kind))
-                SegmentedControl(
-                    options = ItemKind.entries,
-                    selected = kind,
-                    label = {
-                        stringResource(
-                            if (it == ItemKind.ITEM) {
-                                R.string.catalogue_kind_item
-                            } else {
-                                R.string.catalogue_kind_task
-                            },
+    asking?.let { title ->
+        ChoiceDialog(
+            title = stringResource(R.string.add_to_catalogue_title, title),
+            body = stringResource(R.string.add_to_catalogue_body),
+            choices = listOf(
+                Choice(stringResource(R.string.add_to_catalogue_yes), ButtonStyle.INK) {
+                    asking = null
+                    val chosenKind = kind
+                    val sectionTitle = section?.title
+                    scope.launch {
+                        val id = container.catalog.add(
+                            name = title,
+                            kind = chosenKind,
+                            bag = Bag.UNASSIGNED,
+                            rule = QuantityRule.Unspecified,
+                            section = sectionTitle,
+                            note = null,
                         )
-                    },
-                    onSelect = { kind = it },
-                )
-            }
+                        add(container.catalog.byId(id), title)
+                    }
+                },
+                Choice(stringResource(R.string.add_to_catalogue_no), ButtonStyle.GHOST) {
+                    asking = null
+                    add(null, title)
+                },
+            ),
+            onDismiss = { asking = null },
+        )
+    }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StowButton(
-                    text = stringResource(R.string.action_add),
-                    onClick = { add(null, name) },
-                    enabled = name.isNotBlank() && section != null,
-                    style = ButtonStyle.INK,
-                    modifier = Modifier.weight(1f),
-                )
-                StowButton(
-                    text = stringResource(R.string.trip_reorder_done),
-                    onClick = onDismiss,
-                    style = ButtonStyle.GHOST,
-                    modifier = Modifier.weight(1f),
+    StowSheet(
+        onDismiss = onDismiss,
+        imeAware = true,
+        spacing = 12.dp,
+        dirty = name.isNotBlank(),
+        onSave = { addTyped(close = true) },
+    ) {
+        Text(
+            stringResource(R.string.trip_add_item),
+            style = MaterialTheme.typography.headlineSmall,
+        )
+
+        if (suggestions.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                MicroLabel(stringResource(R.string.trip_add_often))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(suggestions.size) { index ->
+                        val candidate = suggestions[index]
+                        Box(Modifier.clip(StowShapes.pill).clickable { add(candidate, candidate.name) }) {
+                            Pill(candidate.name, tone = PillTone.ACCENT)
+                        }
+                    }
+                }
+            }
+        }
+
+        // Otvaranje lista je nov unos, pa tastatura odmah.
+        StowTextField(
+            label = stringResource(R.string.catalogue_field_name),
+            value = name,
+            onValueChange = { name = it },
+            autoFocus = true,
+        )
+
+        if (similar.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                MicroLabel(stringResource(R.string.trip_add_from_catalogue))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(similar.size) { index ->
+                        val candidate = similar[index]
+                        Box(Modifier.clip(StowShapes.pill).clickable { add(candidate, candidate.name) }) {
+                            Pill(candidate.name, tone = PillTone.ACCENT)
+                        }
+                    }
+                }
+            }
+        }
+
+        if (sections.size > 1) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                MicroLabel(stringResource(R.string.trip_add_section))
+                FilterRow(
+                    options = sections,
+                    selected = section ?: sections.first(),
+                    label = { it.title },
+                    onSelect = { section = it },
                 )
             }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            MicroLabel(stringResource(R.string.trip_add_kind))
+            SegmentedControl(
+                options = ItemKind.entries,
+                selected = kind,
+                label = {
+                    stringResource(
+                        if (it == ItemKind.ITEM) {
+                            R.string.catalogue_kind_item
+                        } else {
+                            R.string.catalogue_kind_task
+                        },
+                    )
+                },
+                onSelect = { kind = it },
+            )
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StowButton(
+                text = stringResource(R.string.action_add),
+                onClick = { addTyped(close = false) },
+                enabled = name.isNotBlank(),
+                style = ButtonStyle.INK,
+                modifier = Modifier.weight(1f),
+            )
+            StowButton(
+                text = stringResource(R.string.trip_reorder_done),
+                onClick = onDismiss,
+                style = ButtonStyle.GHOST,
+                modifier = Modifier.weight(1f),
+            )
         }
     }
 }

@@ -73,13 +73,10 @@ interface CatalogDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(item: CatalogItemEntity): Long
 
-    @Insert(onConflict = OnConflictStrategy.ABORT)
-    suspend fun insertAll(items: List<CatalogItemEntity>): List<Long>
-
     @Update
     suspend fun update(item: CatalogItemEntity)
 
-    /** Arhiviranje, nikad brisanje: putovanja i šabloni je referenciraju. */
+    /** Arhiviranje, nikad brisanje: putovanja i podrazumevani sadržaj je referenciraju. */
     @Query("UPDATE catalog_item SET isArchived = :archived, updatedAt = :now WHERE id = :id")
     suspend fun setArchived(id: Long, archived: Boolean, now: Long = System.currentTimeMillis())
 
@@ -136,6 +133,9 @@ interface TravellerDao {
 
     @Query("SELECT * FROM traveller WHERE name = :name LIMIT 1")
     suspend fun byName(name: String): TravellerEntity?
+
+    @Query("SELECT * FROM traveller WHERE seedKey = :seedKey LIMIT 1")
+    suspend fun bySeedKey(seedKey: String): TravellerEntity?
 
     @Query("SELECT COUNT(*) FROM traveller")
     suspend fun count(): Int

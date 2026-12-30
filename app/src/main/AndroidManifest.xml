@@ -79,6 +79,12 @@
                 android:resource="@xml/trip_widget_info" />
         </receiver>
 
+        <!-- Redovi vidžeta; vezivati se sme samo sistem. -->
+        <service
+            android:name=".widget.TripWidgetService"
+            android:exported="false"
+            android:permission="android.permission.BIND_REMOTEVIEWS" />
+
         <!--
             Play Services / WorkManager inicijalizatori ume da provuku dozvole kroz
             biblioteke. Ovde ih nema, ali provera manifesta ostaje jedina garancija.

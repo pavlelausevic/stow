@@ -5,19 +5,38 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
-import androidx.room.Transaction
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 import rs.lausevic.stow.data.model.PackStatus
 
+/** Isto što i [TripItemEntity.counted], za upite. */
+private const val COUNTED = "IFNULL(ti.quantityCount, 1) != 0"
+
 @Dao
 interface TripDao {
 
-    @Query("SELECT * FROM trip WHERE isArchived = 0 ORDER BY startDate IS NULL, startDate, createdAt DESC")
+    @Query(
+        """
+        SELECT * FROM trip WHERE isArchived = 0 AND deletedAt IS NULL
+        ORDER BY startDate IS NULL, startDate, createdAt DESC
+        """,
+    )
     fun observeActive(): Flow<List<TripEntity>>
 
-    @Query("SELECT * FROM trip ORDER BY startDate IS NULL, startDate DESC, createdAt DESC")
-    fun observeAll(): Flow<List<TripEntity>>
+    /** Arhiva: najskorije zatvoreno ili arhivirano prvo. */
+    @Query(
+        """
+        SELECT * FROM trip WHERE isArchived = 1 AND deletedAt IS NULL
+        ORDER BY COALESCE(completedAt, updatedAt) DESC
+        """,
+    )
+    fun observeArchived(): Flow<List<TripEntity>>
+
+    @Query("SELECT * FROM trip WHERE deletedAt IS NOT NULL ORDER BY deletedAt DESC")
+    fun observeTrash(): Flow<List<TripEntity>>
+
+    @Query("SELECT * FROM trip WHERE deletedAt IS NOT NULL AND deletedAt < :cutoff")
+    suspend fun trashedBefore(cutoff: Long): List<TripEntity>
 
     @Query("SELECT * FROM trip")
     suspend fun all(): List<TripEntity>
@@ -31,19 +50,22 @@ interface TripDao {
     @Query("SELECT * FROM trip WHERE uuid = :uuid")
     suspend fun byUuid(uuid: String): TripEntity?
 
+    @Query("SELECT * FROM trip_section WHERE id = :id")
+    suspend fun sectionById(id: Long): TripSectionEntity?
+
     /** Vidžet i prečice biraju "tekuće" putovanje: najbliže po datumu, pa najskorije. */
     @Query(
         """
-        SELECT * FROM trip WHERE isArchived = 0 AND completedAt IS NULL
+        SELECT * FROM trip WHERE isArchived = 0 AND completedAt IS NULL AND deletedAt IS NULL
         ORDER BY startDate IS NULL, startDate, createdAt DESC LIMIT 1
         """,
     )
     suspend fun current(): TripEntity?
 
-    @Query("SELECT COUNT(*) FROM trip WHERE isArchived = 0")
+    @Query("SELECT COUNT(*) FROM trip WHERE isArchived = 0 AND deletedAt IS NULL")
     fun observeActiveCount(): Flow<Int>
 
-    @Query("SELECT COUNT(*) FROM trip WHERE isArchived = 1")
+    @Query("SELECT COUNT(*) FROM trip WHERE isArchived = 1 AND deletedAt IS NULL")
     fun observeArchivedCount(): Flow<Int>
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
@@ -54,6 +76,9 @@ interface TripDao {
 
     @Query("UPDATE trip SET isArchived = :archived, updatedAt = :now WHERE id = :id")
     suspend fun setArchived(id: Long, archived: Boolean, now: Long = System.currentTimeMillis())
+
+    @Query("UPDATE trip SET deletedAt = :deletedAt, updatedAt = :now WHERE id = :id")
+    suspend fun setDeleted(id: Long, deletedAt: Long?, now: Long)
 
     @Query("UPDATE trip SET mode = :mode, updatedAt = :now WHERE id = :id")
     suspend fun setMode(id: Long, mode: String, now: Long = System.currentTimeMillis())
@@ -75,8 +100,8 @@ interface TripDao {
     @Query("SELECT * FROM trip_section")
     suspend fun allSections(): List<TripSectionEntity>
 
-    @Query("SELECT * FROM trip_section WHERE id = :id")
-    suspend fun sectionById(id: Long): TripSectionEntity?
+    @Query("SELECT * FROM trip_section")
+    fun observeAllSections(): Flow<List<TripSectionEntity>>
 
     @Query("SELECT * FROM trip_section WHERE uuid = :uuid")
     suspend fun sectionByUuid(uuid: String): TripSectionEntity?
@@ -86,9 +111,6 @@ interface TripDao {
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertSection(section: TripSectionEntity): Long
-
-    @Insert(onConflict = OnConflictStrategy.ABORT)
-    suspend fun insertSections(sections: List<TripSectionEntity>): List<Long>
 
     @Update
     suspend fun updateSection(section: TripSectionEntity)
@@ -124,6 +146,9 @@ interface TripDao {
     @Query("SELECT * FROM trip_item")
     suspend fun allItems(): List<TripItemEntity>
 
+    @Query("SELECT * FROM trip_item")
+    fun observeAllItems(): Flow<List<TripItemEntity>>
+
     @Query("SELECT * FROM trip_item WHERE id = :id")
     suspend fun itemById(id: Long): TripItemEntity?
 
@@ -139,14 +164,14 @@ interface TripDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertItem(item: TripItemEntity): Long
 
-    @Insert(onConflict = OnConflictStrategy.ABORT)
-    suspend fun insertItems(items: List<TripItemEntity>): List<Long>
-
     @Update
     suspend fun updateItem(item: TripItemEntity)
 
     @Update
     suspend fun updateItems(items: List<TripItemEntity>)
+
+    @Query("UPDATE trip_item SET bag = :bag, updatedAt = :now WHERE id = :id")
+    suspend fun setBag(id: Long, bag: String, now: Long = System.currentTimeMillis())
 
     @Query("DELETE FROM trip_item WHERE id = :id")
     suspend fun deleteItem(id: Long)
@@ -187,11 +212,11 @@ interface TripDao {
     @Query(
         """
         SELECT
-          SUM(CASE WHEN ti.packStatus = 'PACKED' THEN 1 ELSE 0 END) AS packed,
-          SUM(CASE WHEN ti.packStatus IN ('PACKED','TO_PACK') THEN 1 ELSE 0 END) AS trackable,
-          SUM(CASE WHEN ti.packStatus = 'TO_BUY' THEN 1 ELSE 0 END) AS toBuy,
-          SUM(CASE WHEN ti.isReturned = 1 THEN 1 ELSE 0 END) AS returned,
-          COUNT(*) AS total
+          SUM(CASE WHEN $COUNTED AND ti.packStatus = 'PACKED' THEN 1 ELSE 0 END) AS packed,
+          SUM(CASE WHEN $COUNTED AND ti.packStatus IN ('PACKED','TO_PACK') THEN 1 ELSE 0 END) AS trackable,
+          SUM(CASE WHEN $COUNTED AND ti.packStatus = 'TO_BUY' THEN 1 ELSE 0 END) AS toBuy,
+          SUM(CASE WHEN $COUNTED AND ti.isReturned = 1 THEN 1 ELSE 0 END) AS returned,
+          SUM(CASE WHEN $COUNTED THEN 1 ELSE 0 END) AS total
         FROM trip_item ti
         JOIN trip_section ts ON ts.id = ti.tripSectionId
         WHERE ts.tripId = :tripId
@@ -202,11 +227,11 @@ interface TripDao {
     @Query(
         """
         SELECT ts.tripId AS tripId,
-          SUM(CASE WHEN ti.packStatus = 'PACKED' THEN 1 ELSE 0 END) AS packed,
-          SUM(CASE WHEN ti.packStatus IN ('PACKED','TO_PACK') THEN 1 ELSE 0 END) AS trackable,
-          SUM(CASE WHEN ti.packStatus = 'TO_BUY' THEN 1 ELSE 0 END) AS toBuy,
-          SUM(CASE WHEN ti.isReturned = 1 THEN 1 ELSE 0 END) AS returned,
-          COUNT(*) AS total
+          SUM(CASE WHEN $COUNTED AND ti.packStatus = 'PACKED' THEN 1 ELSE 0 END) AS packed,
+          SUM(CASE WHEN $COUNTED AND ti.packStatus IN ('PACKED','TO_PACK') THEN 1 ELSE 0 END) AS trackable,
+          SUM(CASE WHEN $COUNTED AND ti.packStatus = 'TO_BUY' THEN 1 ELSE 0 END) AS toBuy,
+          SUM(CASE WHEN $COUNTED AND ti.isReturned = 1 THEN 1 ELSE 0 END) AS returned,
+          SUM(CASE WHEN $COUNTED THEN 1 ELSE 0 END) AS total
         FROM trip_item ti
         JOIN trip_section ts ON ts.id = ti.tripSectionId
         GROUP BY ts.tripId
@@ -214,35 +239,18 @@ interface TripDao {
     )
     fun observeAllProgress(): Flow<List<TripProgressByTrip>>
 
-    /** Spisak za nabavku sa svih aktivnih putovanja, grupisan po sekciji — redosled obilaska radnji. */
+    /** Spisak za nabavku sa svih aktivnih putovanja (bez arhive i kante), grupisan po sekciji — redosled obilaska radnji. */
     @Query(
         """
         SELECT ti.*, ts.title AS sectionTitle, t.name AS tripName, t.id AS tripId
         FROM trip_item ti
         JOIN trip_section ts ON ts.id = ti.tripSectionId
         JOIN trip t ON t.id = ts.tripId
-        WHERE t.isArchived = 0 AND ti.packStatus = 'TO_BUY'
+        WHERE t.isArchived = 0 AND t.deletedAt IS NULL AND ti.packStatus = 'TO_BUY' AND $COUNTED
         ORDER BY ts.title COLLATE NOCASE, ti.title COLLATE NOCASE
         """,
     )
     fun observeShoppingList(): Flow<List<ShoppingRow>>
-
-    @Transaction
-    suspend fun deleteSectionWithItems(sectionId: Long) {
-        deleteSection(sectionId)
-    }
-
-    /** Stavke koje su bile spakovane a nisu vraćene — ono što je stvarno ostalo iza tebe. */
-    @Query(
-        """
-        SELECT ti.* FROM trip_item ti
-        JOIN trip_section ts ON ts.id = ti.tripSectionId
-        WHERE ts.tripId = :tripId AND ti.isReturned = 0
-          AND (ti.packStatus = :packed OR ts.phase = 'RETURN')
-        ORDER BY ts.sortOrder, ti.sortOrder
-        """,
-    )
-    suspend fun leftBehind(tripId: Long, packed: String = PackStatus.PACKED.name): List<TripItemEntity>
 }
 
 data class TripProgressRow(

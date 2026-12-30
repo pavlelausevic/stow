@@ -6,7 +6,7 @@ package rs.lausevic.stow.data.model
  *
  * Pravilo se razrešava u broj **jednom**, pri kreiranju putovanja, i zamrzava u snimak.
  * Kasnija promena kataloga ne dira postojeće putovanje — to je cela poenta troslojnog
- * modela (katalog / šablon / snimak).
+ * modela (katalog / podrazumevani sadržaj / snimak).
  */
 sealed interface QuantityRule {
 

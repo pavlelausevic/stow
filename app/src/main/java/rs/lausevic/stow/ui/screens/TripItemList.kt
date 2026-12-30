@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package rs.lausevic.stow.ui.screens
 
+import rs.lausevic.stow.ui.components.groupInset
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,17 +30,20 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import rs.lausevic.stow.R
 import rs.lausevic.stow.data.db.TravellerEntity
 import rs.lausevic.stow.data.db.TripItemEntity
 import rs.lausevic.stow.data.db.TripSectionEntity
+import rs.lausevic.stow.data.model.Labels
 import rs.lausevic.stow.data.model.Bag
 import rs.lausevic.stow.data.model.GroupBy
 import rs.lausevic.stow.data.model.ItemFilter
 import rs.lausevic.stow.data.model.ItemKind
 import rs.lausevic.stow.data.model.PackStatus
 import rs.lausevic.stow.data.model.RuleType
+import rs.lausevic.stow.ui.components.stateLabel
 import rs.lausevic.stow.ui.components.ItemGroup
 import rs.lausevic.stow.ui.components.ItemTitle
 import rs.lausevic.stow.ui.components.MicroLabel
@@ -78,8 +83,9 @@ internal fun TripItemList(
     travellers: List<TravellerEntity>,
     onToggle: (TripItemEntity) -> Unit,
     onExplain: (TripItemEntity) -> Unit,
-    onMarkToBuy: (TripItemEntity) -> Unit,
+    onMenu: (TripItemEntity) -> Unit,
     onAssign: (TripItemEntity) -> Unit,
+    onQuantity: (TripItemEntity) -> Unit,
     onReorder: (Long, List<Long>) -> Unit,
 ) {
     val travellerNames = remember(travellers) { travellers.associate { it.id to it.name } }
@@ -102,12 +108,13 @@ internal fun TripItemList(
     ) {
         groups.forEach { group ->
             item(key = "hdr-${group.key}") {
-                val done = group.items.count {
+                val counted = group.items.filter { it.counted }
+                val done = counted.count {
                     if (returning) it.isReturned else it.packStatus == PackStatus.PACKED
                 }
                 SectionHeader(
                     title = group.title,
-                    counter = "$done/${group.items.size}",
+                    counter = "$done/${counted.size}",
                     dotted = returning,
                 )
             }
@@ -128,7 +135,7 @@ internal fun TripItemList(
                                 dragHandle = handle,
                                 onToggle = {},
                                 onExplain = {},
-                                onMarkToBuy = {},
+                                onMenu = null,
                                 onAssign = {},
                             )
                             if (index != group.items.lastIndex) RowDivider()
@@ -143,8 +150,9 @@ internal fun TripItemList(
                                 dragHandle = null,
                                 onToggle = { onToggle(item) },
                                 onExplain = { onExplain(item) },
-                                onMarkToBuy = { onMarkToBuy(item) },
+                                onMenu = if (returning) null else ({ onMenu(item) }),
                                 onAssign = { onAssign(item) },
+                                onQuantity = if (returning) null else ({ onQuantity(item) }),
                             )
                             if (index != group.items.lastIndex) RowDivider()
                         }
@@ -175,7 +183,7 @@ internal fun TripItemList(
                                 dragHandle = null,
                                 onToggle = {},
                                 onExplain = {},
-                                onMarkToBuy = {},
+                                onMenu = null,
                                 onAssign = {},
                             )
                             if (index != notTaken.lastIndex) RowDivider()
@@ -201,10 +209,10 @@ private fun groupsOf(
 ): List<Grouped> {
     val shared = stringResource(R.string.traveller_shared)
     val bagTitles = listOf(
-        Bag.CHECKED to stringResource(R.string.bag_checked),
-        Bag.CARRY_ON to stringResource(R.string.bag_carry_on),
-        Bag.PERSONAL to stringResource(R.string.bag_personal),
-        Bag.UNASSIGNED to stringResource(R.string.bag_unassigned),
+        Bag.CHECKED to stringResource(Labels.bag(Bag.CHECKED)),
+        Bag.CARRY_ON to stringResource(Labels.bag(Bag.CARRY_ON)),
+        Bag.PERSONAL to stringResource(Labels.bag(Bag.PERSONAL)),
+        Bag.UNASSIGNED to stringResource(Labels.bag(Bag.UNASSIGNED)),
     )
     return remember(sections, items, grouping, travellers, shared, bagTitles) {
         when (grouping) {
@@ -256,26 +264,34 @@ private fun TripItemRow(
     dragHandle: Modifier?,
     onToggle: () -> Unit,
     onExplain: () -> Unit,
-    onMarkToBuy: () -> Unit,
+    onMenu: (() -> Unit)?,
     onAssign: () -> Unit,
+    onQuantity: (() -> Unit)? = null,
 ) {
     val c = StowTheme.state
     val done = if (returning) item.isReturned else item.packStatus == PackStatus.PACKED
     val reorderLabel = stringResource(R.string.trip_reorder)
     val assignLabel = stringResource(R.string.trip_assign)
+    val state = stateLabel(item.packStatus, returning, item.isReturned)
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            // Nula komada: stavka ostaje, ali prigušena.
+            .alpha(if (item.counted) 1f else 0.55f)
+            // Kutija stanja nema svoj opis (TalkBack bi ga izgovorio dvaput), pa stanje
+            // nosi red: "Pasoš, spakovano".
+            .semantics { stateDescription = state }
             // U režimu preuređivanja red ne reaguje na dodir: prevlači se hvataljka, a
             // štikliranje usput bi bilo tačno ono pomeranje pod prstom koje ne želimo.
             .then(
                 if (dragHandle == null) {
-                    Modifier.combinedClickable(onClick = onToggle, onLongClick = onMarkToBuy)
+                    Modifier.combinedClickable(onClick = onToggle, onLongClick = onMenu)
                 } else {
                     Modifier
                 },
             )
+            .groupInset()
             .padding(vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(11.dp),
         verticalAlignment = Alignment.Top,
@@ -291,7 +307,7 @@ private fun TripItemRow(
 
             val meta = buildList {
                 if (item.kind == ItemKind.ITEM) bagLabel(item)?.let(::add)
-                quantityLabel(item)?.let(::add)
+                if (item.quantityManual) add(stringResource(R.string.quantity_manual)) else quantityLabel(item)?.let(::add)
             }
             // „Zašto je ovo ovde?" je nekad bila pilula ispod svakog generisanog reda i
             // trošila je celu liniju na svakoj stavci. Objašnjenje sada visi o samom
@@ -343,12 +359,26 @@ private fun TripItemRow(
                 TravellerChip(travellerName)
             }
         }
-        if (item.quantityCount != null && item.quantityCount > 1) {
-            Text(
-                text = item.quantityCount.toString(),
-                style = MaterialTheme.typography.titleMedium,
-                color = c.ink2,
-            )
+        val count = item.quantityCount
+        if (onQuantity != null && dragHandle == null && item.kind == ItemKind.ITEM) {
+            // Broj je dugme i kad je jedan ili ga nema, inače se nema gde dodati drugi komad.
+            val quantityDescription = stringResource(R.string.quantity_change, item.title)
+            Box(
+                Modifier
+                    .defaultMinSize(minWidth = 44.dp, minHeight = 36.dp)
+                    .clip(StowShapes.pill)
+                    .semantics { contentDescription = quantityDescription }
+                    .clickable(onClick = onQuantity),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = count?.toString() ?: "+",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (count != null && count > 1) c.ink2 else c.muted,
+                )
+            }
+        } else if (count != null && count > 1) {
+            Text(text = count.toString(), style = MaterialTheme.typography.titleMedium, color = c.ink2)
         }
         if (dragHandle != null) {
             Box(
@@ -375,12 +405,8 @@ internal fun filterLabel(filter: ItemFilter): String = when (filter) {
 }
 
 @Composable
-private fun bagLabel(item: TripItemEntity): String? = when (item.bag) {
-    Bag.CHECKED -> stringResource(R.string.bag_checked)
-    Bag.CARRY_ON -> stringResource(R.string.bag_carry_on)
-    Bag.PERSONAL -> stringResource(R.string.bag_personal)
-    Bag.UNASSIGNED -> null
-}
+private fun bagLabel(item: TripItemEntity): String? =
+    if (item.bag == Bag.UNASSIGNED) null else stringResource(Labels.bag(item.bag))
 
 /**
  * Ljudski oblik količine se SASTAVLJA pri prikazu, iz zamrznutog pravila.
@@ -390,21 +416,7 @@ private fun bagLabel(item: TripItemEntity): String? = when (item.bag) {
  */
 @Composable
 private fun quantityLabel(item: TripItemEntity): String? {
-    if (item.kind == ItemKind.TASK) return null
-    return when (item.ruleType) {
-        RuleType.FIXED -> null
-        RuleType.UNSPECIFIED -> null
-        RuleType.PER_NIGHTS -> buildString {
-            val per = item.rulePer ?: 1
-            append(
-                if (per == 1) {
-                    stringResource(R.string.quantity_per_nights, 1)
-                } else {
-                    stringResource(R.string.quantity_per_nights_n, per)
-                },
-            )
-            item.rulePlus?.takeIf { it > 0 }?.let { append(stringResource(R.string.quantity_plus, it)) }
-            item.ruleCap?.let { append(stringResource(R.string.quantity_cap, it)) }
-        }
-    }
+    val parts = Labels.quantityRule(item.kind, item.ruleType, item.rulePer, item.rulePlus, item.ruleCap)
+    if (parts.isEmpty()) return null
+    return buildString { parts.forEach { append(stringResource(it.res, it.arg)) } }
 }

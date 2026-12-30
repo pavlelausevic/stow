@@ -3,6 +3,7 @@ package rs.lausevic.stow.ui.theme
 
 import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -45,8 +46,13 @@ fun StowTheme(
             colorScheme = if (dark) StowDarkColors else StowLightColors,
             typography = typography,
             shapes = StowMaterialShapes,
-            content = content,
-        )
+        ) {
+            // Koren nema Surface, a bez njega je podrazumevana boja teksta crna i u tamnoj temi.
+            CompositionLocalProvider(
+                LocalContentColor provides MaterialTheme.colorScheme.onBackground,
+                content = content,
+            )
+        }
     }
 }
 

@@ -1,18 +1,28 @@
 // SPDX-License-Identifier: Apache-2.0
 package rs.lausevic.stow.data.repo
 
+import rs.lausevic.stow.data.db.ruleColumns
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import rs.lausevic.stow.data.db.CatalogDao
 import rs.lausevic.stow.data.db.CatalogItemEntity
 import rs.lausevic.stow.data.db.ShoppingRow
-import rs.lausevic.stow.data.db.TemplateDao
-import rs.lausevic.stow.data.db.TemplateEntity
+import rs.lausevic.stow.data.db.DefaultsDao
+import rs.lausevic.stow.data.db.TRASH_DAYS
+import rs.lausevic.stow.data.db.TombstoneEntity
+import rs.lausevic.stow.domain.DefaultContent
+import rs.lausevic.stow.domain.TripEdit
+import java.util.concurrent.TimeUnit
 import rs.lausevic.stow.data.db.TripDao
 import rs.lausevic.stow.data.db.TripEntity
 import rs.lausevic.stow.data.db.TripItemEntity
 import rs.lausevic.stow.data.db.TripProgressByTrip
 import rs.lausevic.stow.data.db.TripProgressRow
 import rs.lausevic.stow.data.db.TripSectionEntity
+import rs.lausevic.stow.data.db.StowDatabase
+import androidx.room.withTransaction
+import rs.lausevic.stow.domain.ReturnList
+import rs.lausevic.stow.data.db.translatableSeedKey
 import rs.lausevic.stow.data.model.Bag
 import rs.lausevic.stow.data.model.ItemKind
 import rs.lausevic.stow.data.model.PackStatus
@@ -24,12 +34,12 @@ import rs.lausevic.stow.data.model.TripMode
 
 class TripRepository(
     private val tripDao: TripDao,
-    private val templateDao: TemplateDao,
     private val catalogDao: CatalogDao,
+    private val defaultsDao: DefaultsDao,
+    private val database: StowDatabase,
 ) {
 
     fun observeActive(): Flow<List<TripEntity>> = tripDao.observeActive()
-    fun observeAll(): Flow<List<TripEntity>> = tripDao.observeAll()
     fun observeById(id: Long): Flow<TripEntity?> = tripDao.observeById(id)
     fun observeSections(tripId: Long): Flow<List<TripSectionEntity>> = tripDao.observeSections(tripId)
     fun observeItems(tripId: Long): Flow<List<TripItemEntity>> = tripDao.observeItems(tripId)
@@ -38,96 +48,34 @@ class TripRepository(
     fun observeShoppingList(): Flow<List<ShoppingRow>> = tripDao.observeShoppingList()
     fun observeActiveCount(): Flow<Int> = tripDao.observeActiveCount()
     fun observeArchivedCount(): Flow<Int> = tripDao.observeArchivedCount()
-    fun observeTemplates(): Flow<List<TemplateEntity>> = templateDao.observeAll()
+    fun observeArchived(): Flow<List<TripEntity>> = tripDao.observeArchived()
+    fun observeTrash(): Flow<List<TripEntity>> = tripDao.observeTrash()
+
+    /** Povratna lista jednog putovanja, po jedinom pravilu ([ReturnList]). */
+    fun observeReturnList(tripId: Long): Flow<ReturnList.Result> =
+        combine(tripDao.observeSections(tripId), tripDao.observeItems(tripId)) { sections, items ->
+            val phases = sections.associate { it.id to it.phase }
+            ReturnList.build(items) { phases[it.tripSectionId] ?: SectionPhase.PACKING }
+        }
+
+    /** Broj ostavljenih stavki po putovanju, za listu putovanja — isto pravilo kao zatvaranje. */
+    fun observeLeftBehindCounts(): Flow<Map<Long, Int>> =
+        combine(tripDao.observeAllSections(), tripDao.observeAllItems()) { sections, items ->
+            val byId = sections.associateBy { it.id }
+            items.groupBy { byId[it.tripSectionId]?.tripId }
+                .mapNotNull { (tripId, tripItems) ->
+                    tripId ?: return@mapNotNull null
+                    tripId to ReturnList.leftBehind(tripItems) {
+                        byId[it.tripSectionId]?.phase ?: SectionPhase.PACKING
+                    }.size
+                }
+                .toMap()
+        }
 
     suspend fun byId(id: Long): TripEntity? = tripDao.byId(id)
     suspend fun current(): TripEntity? = tripDao.current()
     suspend fun items(tripId: Long): List<TripItemEntity> = tripDao.items(tripId)
     suspend fun sections(tripId: Long): List<TripSectionEntity> = tripDao.sections(tripId)
-    suspend fun templates(): List<TemplateEntity> = templateDao.all()
-
-    /**
-     * Duboko kopiranje šablona u putovanje.
-     *
-     * Snimak: `title`, `bag` i pravilo se KOPIRAJU, ne referenciraju. `catalogItemId`
-     * ostaje samo radi porekla i statistike. Zato kasnija izmena kataloga ne dira
-     * putovanje koje već postoji — a to je cela svrha troslojnog modela.
-     */
-    suspend fun createFromTemplate(
-        templateId: Long,
-        name: String,
-        destination: String?,
-        startDate: Long?,
-        endDate: Long?,
-        accommodation: rs.lausevic.stow.data.model.Accommodation,
-    ): Long {
-        val nights = nightsBetween(startDate, endDate)
-        val tripId = tripDao.insert(
-            TripEntity(
-                name = name.trim(),
-                destination = destination?.takeIf { it.isNotBlank() },
-                startDate = startDate,
-                endDate = endDate,
-                accommodation = accommodation,
-                sourceTemplateId = templateId,
-            ),
-        )
-
-        val resolved = templateDao.resolvedEntries(templateId)
-        var sectionOrder = 0
-        var currentSectionId: Long? = null
-        var lastTemplateSection = -1L
-        var itemOrder = 0
-
-        resolved.forEach { row ->
-            if (row.sectionId != lastTemplateSection) {
-                currentSectionId = tripDao.insertSection(
-                    TripSectionEntity(
-                        tripId = tripId,
-                        title = row.sectionTitle,
-                        seedKey = row.sectionSeedKey,
-                        phase = runCatching { SectionPhase.valueOf(row.sectionPhase) }
-                            .getOrDefault(SectionPhase.PACKING),
-                        sortOrder = sectionOrder++,
-                    ),
-                )
-                lastTemplateSection = row.sectionId
-                itemOrder = 0
-            }
-
-            val kind = runCatching { ItemKind.valueOf(row.catalogKind) }.getOrDefault(ItemKind.ITEM)
-            val rule = QuantityRuleColumns(
-                type = runCatching {
-                    rs.lausevic.stow.data.model.RuleType.valueOf(
-                        row.ruleTypeOverride ?: row.catalogRuleType,
-                    )
-                }.getOrDefault(rs.lausevic.stow.data.model.RuleType.UNSPECIFIED),
-                per = row.rulePerOverride ?: row.catalogRulePer,
-                plus = row.rulePlusOverride ?: row.catalogRulePlus,
-                cap = row.ruleCapOverride ?: row.catalogRuleCap,
-            )
-
-            tripDao.insertItem(
-                buildItem(
-                    sectionId = currentSectionId ?: return@forEach,
-                    catalogItemId = row.catalogItemId,
-                    title = row.catalogName,
-                    note = row.entryNote ?: row.catalogNote,
-                    kind = kind,
-                    rule = rule,
-                    nights = nights,
-                    bag = runCatching { Bag.valueOf(row.bagOverride ?: row.catalogBag) }
-                        .getOrDefault(Bag.UNASSIGNED),
-                    ruleId = null,
-                    sortOrder = itemOrder++,
-                    seedKey = row.catalogSeedKey,
-                ),
-            )
-            catalogDao.recordUse(row.catalogItemId)
-        }
-
-        return tripId
-    }
 
     /** Kopija ranijeg putovanja: ista struktura, sva stanja resetovana. */
     suspend fun createFromTrip(
@@ -136,7 +84,7 @@ class TripRepository(
         destination: String?,
         startDate: Long?,
         endDate: Long?,
-    ): Long {
+    ): Long = database.withTransaction {
         val source = tripDao.byId(sourceTripId) ?: error("Trip $sourceTripId not found")
         val tripId = tripDao.insert(
             TripEntity(
@@ -145,11 +93,11 @@ class TripRepository(
                 startDate = startDate,
                 endDate = endDate,
                 accommodation = source.accommodation,
-                sourceTemplateId = source.sourceTemplateId,
             ),
         )
 
         val nights = nightsBetween(startDate, endDate)
+        val seedKeys = catalogSeedKeys()
         tripDao.sections(sourceTripId).forEach { section ->
             val newSectionId = tripDao.insertSection(
                 TripSectionEntity(
@@ -161,9 +109,9 @@ class TripRepository(
                 ),
             )
             tripDao.itemsInSection(section.id).forEach { item ->
-                val rule = QuantityRuleColumns(item.ruleType, item.rulePer, item.rulePlus, item.ruleCap)
-                tripDao.insertItem(
-                    buildItem(
+                // Kopija je novo putovanje, pa staro seed pravilo za veš i čarape dobija novo.
+                val rule = DefaultContent.currentRule(item.ruleColumns(), seedKeys.keyOf(item))
+                val copy = buildItem(
                         sectionId = newSectionId,
                         catalogItemId = item.catalogItemId,
                         title = item.title,
@@ -177,29 +125,24 @@ class TripRepository(
                         sortOrder = item.sortOrder,
                         assigneeId = item.assigneeId,
                         seedKey = item.seedKey,
-                    ),
+                    )
+                // Ručni broj je korisnikov izbor i prelazi u kopiju.
+                tripDao.insertItem(
+                    if (item.quantityManual) {
+                        copy.copy(quantityCount = item.quantityCount, quantityManual = true)
+                    } else {
+                        copy
+                    },
                 )
                 item.catalogItemId?.let { catalogDao.recordUse(it) }
             }
         }
-        return tripId
+        tripId
     }
 
-    suspend fun createEmpty(
-        name: String,
-        destination: String?,
-        startDate: Long?,
-        endDate: Long?,
-        accommodation: rs.lausevic.stow.data.model.Accommodation,
-    ): Long = tripDao.insert(
-        TripEntity(
-            name = name.trim(),
-            destination = destination?.takeIf { it.isNotBlank() },
-            startDate = startDate,
-            endDate = endDate,
-            accommodation = accommodation,
-        ),
-    )
+    /** Podrazumevani putnik nove stavke ("Ja"); "Zajedničko" (null) se bira ručno. */
+    internal suspend fun defaultAssignee(): Long? =
+        database.travellerDao().bySeedKey(DefaultContent.DEFAULT_TRAVELLER)?.id
 
     internal suspend fun buildItem(
         sectionId: Long,
@@ -228,7 +171,7 @@ class TripRepository(
             title = title,
             note = note,
             kind = kind,
-            quantityCount = effectiveRule.toRule().resolve(nights),
+            quantityCount = if (kind == ItemKind.TASK) null else effectiveRule.toRule().resolve(nights),
             ruleType = effectiveRule.type,
             rulePer = effectiveRule.per,
             rulePlus = effectiveRule.plus,
@@ -259,10 +202,15 @@ class TripRepository(
         title: String,
         kind: ItemKind,
         nights: Int?,
-    ) {
+    ): Boolean {
+        // Ista stavka kataloga je na putovanju najviše jednom (kao i u čarobnjaku).
+        if (catalogItem != null) {
+            val tripId = tripDao.sectionById(sectionId)?.tripId
+            if (tripId != null && tripDao.items(tripId).any { it.catalogItemId == catalogItem.id }) return false
+        }
         val order = (tripDao.itemsInSection(sectionId).maxOfOrNull { it.sortOrder } ?: -1) + 1
         val rule = catalogItem?.let {
-            QuantityRuleColumns(it.ruleType, it.rulePer, it.rulePlus, it.ruleCap)
+            it.ruleColumns()
         } ?: QuantityRuleColumns.from(QuantityRule.Unspecified)
 
         tripDao.insertItem(
@@ -277,12 +225,14 @@ class TripRepository(
                 bag = catalogItem?.defaultBag ?: Bag.UNASSIGNED,
                 ruleId = null,
                 sortOrder = order,
+                assigneeId = defaultAssignee(),
                 // Iz kataloga dolazi i ključ: pre-setovana stavka je pre-setovana i kad
                 // je dodata ručno. Slobodan unos ga nema i ostaje kako je ukucan.
-                seedKey = catalogItem?.seedKey,
+                seedKey = catalogItem?.translatableSeedKey(),
             ),
         )
         catalogItem?.let { catalogDao.recordUse(it.id) }
+        return true
     }
 
     /** Predlozi za ovo putovanje: najkorišćenije iz kataloga što ovde još nije. */
@@ -315,6 +265,111 @@ class TripRepository(
 
     suspend fun setArchived(tripId: Long, archived: Boolean) = tripDao.setArchived(tripId, archived)
 
+    // --- kanta ---
+
+    /** U kantu: nestaje sa svih spiskova, nabavke i vidžeta, a može se vratiti [TRASH_DAYS] dana. */
+    suspend fun moveToTrash(tripId: Long, now: Long = System.currentTimeMillis()) =
+        tripDao.setDeleted(tripId, now, now)
+
+    /**
+     * Iz kante nazad. Ako je u kantu stiglo uvozom (trajno obrisano na drugom telefonu),
+     * briše se i taj trag: korisnik ga je ovde vratio, pa ga sledeći uvoz ne sme preskočiti.
+     */
+    suspend fun restoreFromTrash(tripId: Long, now: Long = System.currentTimeMillis()) =
+        database.withTransaction {
+            val trip = tripDao.byId(tripId) ?: return@withTransaction
+            defaultsDao.deleteTombstone(trip.uuid)
+            tripDao.setDeleted(tripId, null, now)
+        }
+
+    /**
+     * Trajno brisanje, samo iz kante. Ostaje trag (UUID), pa uvoz starije kopije ne vraća
+     * putovanje koje je korisnik izbacio.
+     */
+    suspend fun deleteForever(tripId: Long, now: Long = System.currentTimeMillis()) =
+        database.withTransaction {
+            val trip = tripDao.byId(tripId) ?: return@withTransaction
+            if (trip.deletedAt == null) return@withTransaction
+            defaultsDao.insertTombstone(TombstoneEntity(uuid = trip.uuid, deletedAt = now))
+            tripDao.delete(tripId)
+        }
+
+    /** Kanta se sama prazni: putovanja u njoj duže od [TRASH_DAYS] dana se brišu trajno. */
+    suspend fun emptyExpiredTrash(now: Long = System.currentTimeMillis()): Int {
+        val expired = tripDao.trashedBefore(now - TimeUnit.DAYS.toMillis(TRASH_DAYS.toLong()))
+        expired.forEach { deleteForever(it.id, now) }
+        return expired.size
+    }
+
+    /**
+     * Izmena naziva, odredišta i datuma. Lista se ne pravi ponovo; broj komada po noći se
+     * menja samo onoliko koliko je korisnik potvrdio ([recalculate]).
+     */
+    suspend fun editTrip(
+        tripId: Long,
+        name: String,
+        destination: String?,
+        startDate: Long?,
+        endDate: Long?,
+        recalculate: TripEdit.Recalculation,
+    ) = database.withTransaction {
+        val trip = tripDao.byId(tripId) ?: return@withTransaction
+        val now = System.currentTimeMillis()
+        tripDao.update(
+            trip.copy(
+                name = name.trim(),
+                destination = destination?.trim()?.takeIf { it.isNotEmpty() },
+                startDate = startDate,
+                endDate = endDate,
+                updatedAt = now,
+            ),
+        )
+        if (recalculate != TripEdit.Recalculation.NONE) {
+            val nights = nightsBetween(startDate, endDate)
+            val items = tripDao.items(tripId)
+            val seedKeys = catalogSeedKeys()
+            val changes = TripEdit.recalculate(items, trip.nights(), nights) { seedKeys.keyOf(it) }
+            tripDao.updateItems(TripEdit.apply(items, changes, nights, now, recalculate))
+        }
+    }
+
+    /** Koliko stavki bi promenilo broj za nove datume — pitanje pre čuvanja izmene. */
+    suspend fun recalculationFor(tripId: Long, startDate: Long?, endDate: Long?): List<TripEdit.Change> {
+        val seedKeys = catalogSeedKeys()
+        val oldNights = tripDao.byId(tripId)?.nights()
+        return TripEdit.recalculate(tripDao.items(tripId), oldNights, nightsBetween(startDate, endDate)) {
+            seedKeys.keyOf(it)
+        }
+    }
+
+    private fun TripEntity.nights(): Int? = nightsBetween(startDate, endDate)
+
+    /** Predloženi broj komada stavke, za list količine. */
+    suspend fun suggestedQuantity(itemId: Long): Int? {
+        val item = tripDao.itemById(itemId) ?: return null
+        val trip = tripDao.sectionById(item.tripSectionId)?.let { tripDao.byId(it.tripId) } ?: return null
+        return TripEdit.suggested(item, trip.nights())
+    }
+
+    /** Ručni korak količine; u transakciji, da brzi dodiri ne računaju od starog broja. */
+    suspend fun stepQuantity(itemId: Long, delta: Int) = database.withTransaction {
+        val item = tripDao.itemById(itemId) ?: return@withTransaction
+        val next = TripEdit.step(item, delta, suggestedQuantity(itemId), System.currentTimeMillis())
+        if (next != item) tripDao.updateItem(next)
+    }
+
+    suspend fun resetQuantity(itemId: Long) = database.withTransaction {
+        val item = tripDao.itemById(itemId) ?: return@withTransaction
+        tripDao.updateItem(TripEdit.reset(item, suggestedQuantity(itemId), System.currentTimeMillis()))
+    }
+
+    /** Seed ključ NEIZMENJENE stavke kataloga po ID-u; stavka putovanja bez kataloga daje svoj. */
+    private suspend fun catalogSeedKeys(): Map<Long, String?> =
+        catalogDao.all().associate { it.id to it.translatableSeedKey() }
+
+    private fun Map<Long, String?>.keyOf(item: TripItemEntity): String? =
+        item.catalogItemId?.takeIf(::containsKey).let { if (it == null) item.seedKey else this[it] }
+
     suspend fun uncheckAll(tripId: Long) = tripDao.uncheckAll(tripId)
 
     suspend fun completeSection(sectionId: Long) = tripDao.completeSection(sectionId)
@@ -330,6 +385,13 @@ class TripRepository(
         tripDao.updateItem(item.copy(updatedAt = System.currentTimeMillis()))
 
     suspend fun deleteItem(itemId: Long) = tripDao.deleteItem(itemId)
+
+    /** "Poništi" posle uklanjanja: ista stavka, sa istim id-jem, uuid-om i mestom. */
+    suspend fun restoreItem(item: TripItemEntity) {
+        tripDao.insertItem(item)
+    }
+
+    suspend fun setBag(itemId: Long, bag: Bag) = tripDao.setBag(itemId, bag.name)
 
     suspend fun itemById(id: Long) = tripDao.itemById(id)
 
@@ -347,11 +409,6 @@ class TripRepository(
         tripDao.updateSection(section.copy(title = title.trim(), updatedAt = System.currentTimeMillis()))
 
     suspend fun deleteSection(sectionId: Long) = tripDao.deleteSection(sectionId)
-
-    suspend fun updateTrip(trip: TripEntity) =
-        tripDao.update(trip.copy(updatedAt = System.currentTimeMillis()))
-
-    suspend fun deleteTrip(id: Long) = tripDao.delete(id)
 
     /** Preuređivanje: redni brojevi se prepisuju u celoj sekciji, da ne ostanu rupe. */
     suspend fun reorderItems(sectionId: Long, orderedIds: List<Long>) {
@@ -392,16 +449,24 @@ class TripRepository(
      *
      * @return stavke koje su ostale iza tebe
      */
-    suspend fun finishTrip(tripId: Long): List<TripItemEntity> {
-        val leftBehind = tripDao.leftBehind(tripId)
+    suspend fun finishTrip(tripId: Long): List<TripItemEntity> = database.withTransaction {
+        // Zatvoreno putovanje se ne zatvara drugi put: brojači bi se uvećali još jednom.
+        val trip = tripDao.byId(tripId)
+        if (trip == null || trip.completedAt != null) return@withTransaction emptyList()
+        val leftBehind = leftBehindPreview(tripId)
         leftBehind.forEach { item -> item.catalogItemId?.let { catalogDao.recordLeftBehind(it) } }
         val now = System.currentTimeMillis()
         tripDao.setCompleted(tripId, now)
         tripDao.setArchived(tripId, true, now)
-        return leftBehind
+        leftBehind
     }
 
-    suspend fun leftBehindPreview(tripId: Long): List<TripItemEntity> = tripDao.leftBehind(tripId)
+    suspend fun leftBehindPreview(tripId: Long): List<TripItemEntity> {
+        val phases = tripDao.sections(tripId).associate { it.id to it.phase }
+        return ReturnList.leftBehind(tripDao.items(tripId)) {
+            phases[it.tripSectionId] ?: SectionPhase.PACKING
+        }
+    }
 
     companion object {
         /** Noći između dva epoch dana. Bez datuma nema broja — i to je tačan odgovor. */

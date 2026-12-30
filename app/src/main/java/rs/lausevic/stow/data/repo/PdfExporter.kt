@@ -3,9 +3,11 @@ package rs.lausevic.stow.data.repo
 
 import android.content.Context
 import rs.lausevic.stow.R
+import rs.lausevic.stow.domain.DateFormats
 import rs.lausevic.stow.data.db.TripEntity
 import rs.lausevic.stow.data.db.TripItemEntity
 import rs.lausevic.stow.data.db.TripSectionEntity
+import rs.lausevic.stow.data.model.Labels
 import rs.lausevic.stow.data.model.Bag
 import rs.lausevic.stow.data.model.ItemKind
 import rs.lausevic.stow.data.model.PackStatus
@@ -19,6 +21,7 @@ import java.io.File
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import rs.lausevic.stow.domain.TextMatching
 
 /**
  * Prevodi putovanje u ulaz za `:pdf` modul.
@@ -65,7 +68,7 @@ class PdfExporter(private val context: Context) {
             .let { list ->
                 if (options.returning) ReturnList.build(list, phaseOf).included else list
             }
-            .filter { options.includeToBuy || it.packStatus != PackStatus.TO_BUY }
+            .filter { it.counted && (options.includeToBuy || it.packStatus != PackStatus.TO_BUY) }
 
         // Zadaci idu u zaseban blok na kraj: nisu predmeti, nemaju torbu ni kolicinu,
         // i mesanje sa stvarima cini spisak neprohodnim.
@@ -104,7 +107,7 @@ class PdfExporter(private val context: Context) {
                 if (options.returning) R.string.trip_mode_returning else R.string.trip_mode_packing,
             ).split(" "),
             sections = pdfSections,
-            footerLeft = "Stow · ${LocalDate.now().format(dayMonthYear)}",
+            footerLeft = "Stow · ${LocalDate.now().format(dayMonthYear())}",
             pageLabel = { page, total -> "$page / $total" },
         )
     }
@@ -124,7 +127,8 @@ class PdfExporter(private val context: Context) {
     }
 
     fun fileName(trip: TripEntity, options: Options): String {
-        val slug = trip.name.lowercase(Locale.ROOT)
+        // Ista normalizacija kao pretraga: "Šabac" daje "sabac", ne "abac".
+        val slug = TextMatching.normalize(trip.name)
             .replace(Regex("[^a-z0-9]+"), "-")
             .trim('-')
             .ifEmpty { "stow" }
@@ -147,23 +151,9 @@ class PdfExporter(private val context: Context) {
     private fun metaLine(item: TripItemEntity): String? {
         val parts = buildList {
             if (item.kind == ItemKind.ITEM && item.bag != Bag.UNASSIGNED) add(bagLabel(item.bag))
-            if (item.ruleType == RuleType.PER_NIGHTS) {
-                val per = item.rulePer ?: 1
-                add(
-                    buildString {
-                        append(
-                            if (per == 1) {
-                                context.getString(R.string.quantity_per_nights, 1)
-                            } else {
-                                context.getString(R.string.quantity_per_nights_n, per)
-                            },
-                        )
-                        item.rulePlus?.takeIf { it > 0 }
-                            ?.let { append(context.getString(R.string.quantity_plus, it)) }
-                        item.ruleCap?.let { append(context.getString(R.string.quantity_cap, it)) }
-                    },
-                )
-            }
+            Labels.quantityRule(item.kind, item.ruleType, item.rulePer, item.rulePlus, item.ruleCap)
+                .takeIf { it.isNotEmpty() }
+                ?.let { parts -> add(parts.joinToString("") { context.getString(it.res, it.arg) }) }
             item.note?.takeIf { it.isNotBlank() }?.let(::add)
         }
         return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
@@ -173,7 +163,7 @@ class PdfExporter(private val context: Context) {
         val start = trip.startDate?.let { LocalDate.ofEpochDay(it) }
         val end = trip.endDate?.let { LocalDate.ofEpochDay(it) }
         if (start != null && end != null) {
-            val nights = (end.toEpochDay() - start.toEpochDay()).toInt()
+            val nights = TripRepository.nightsBetween(trip.startDate, trip.endDate) ?: 0
             // Broj noći bez reči je bio samo cifra na kraju reda: „… · 7". Množina ide
             // kroz `plurals`, pa srpski dobije „noć / noći" kako treba.
             val nightsLabel = context.resources.getQuantityString(
@@ -181,9 +171,9 @@ class PdfExporter(private val context: Context) {
                 nights,
                 nights,
             )
-            add("${start.format(dayMonthYear)} – ${end.format(dayMonthYear)} · $nightsLabel")
+            add("${start.format(dayMonthYear())} – ${end.format(dayMonthYear())} · $nightsLabel")
         } else if (start != null) {
-            add(start.format(dayMonthYear))
+            add(start.format(dayMonthYear()))
         }
         val who = options.travellerName?.let { context.getString(R.string.export_who_one, it) }
             ?: context.getString(R.string.traveller_everyone)
@@ -191,21 +181,15 @@ class PdfExporter(private val context: Context) {
         add(listOfNotNull(where, who).joinToString(" · "))
     }
 
-    private fun bagLabel(bag: Bag): String = context.getString(
-        when (bag) {
-            Bag.CHECKED -> R.string.bag_checked
-            Bag.CARRY_ON -> R.string.bag_carry_on
-            Bag.PERSONAL -> R.string.bag_personal
-            Bag.UNASSIGNED -> R.string.bag_unassigned
-        },
-    )
+    private fun bagLabel(bag: Bag): String = context.getString(Labels.bag(bag))
 
     private fun loadFont(assetPath: String): TrueTypeFont =
         TrueTypeFont(context.assets.open(assetPath).use { it.readBytes() })
 
+    private fun dayMonthYear(): DateTimeFormatter = DateFormats.dayMonthYear(Locale.getDefault())
+
     private companion object {
         const val REGULAR = "fonts/rubik_regular.ttf"
         const val SEMIBOLD = "fonts/rubik_semibold.ttf"
-        val dayMonthYear: DateTimeFormatter = DateTimeFormatter.ofPattern("dd MMM yyyy")
     }
 }

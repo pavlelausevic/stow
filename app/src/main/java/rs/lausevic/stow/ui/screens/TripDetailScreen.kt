@@ -1,22 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
 package rs.lausevic.stow.ui.screens
 
+import rs.lausevic.stow.data.model.ItemKind
+import rs.lausevic.stow.ui.components.UndoBar
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,13 +21,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
@@ -40,32 +35,28 @@ import rs.lausevic.stow.AppContainer
 import rs.lausevic.stow.R
 import rs.lausevic.stow.data.Settings
 import rs.lausevic.stow.data.db.TripItemEntity
-import rs.lausevic.stow.data.db.TripSectionEntity
 import rs.lausevic.stow.data.model.GroupBy
 import rs.lausevic.stow.data.model.ItemFilter
-import rs.lausevic.stow.data.model.ItemKind
 import rs.lausevic.stow.data.model.PackStatus
 import rs.lausevic.stow.data.model.SectionPhase
 import rs.lausevic.stow.data.model.TripMode
+import rs.lausevic.stow.data.repo.TripRepository
 import rs.lausevic.stow.domain.ReturnList
 import rs.lausevic.stow.domain.TextMatching
+import rs.lausevic.stow.domain.TripBack
+import rs.lausevic.stow.domain.TripEdit
 import rs.lausevic.stow.ui.components.ButtonStyle
+import rs.lausevic.stow.ui.components.Choice
+import rs.lausevic.stow.ui.components.ChoiceDialog
+import androidx.compose.ui.res.pluralStringResource
 import rs.lausevic.stow.ui.components.EmptyState
 import rs.lausevic.stow.ui.components.FilterRow
 import rs.lausevic.stow.ui.components.IconAction
-import rs.lausevic.stow.ui.components.ItemGroup
-import rs.lausevic.stow.ui.components.ItemTitle
 import rs.lausevic.stow.ui.components.MicroLabel
-import rs.lausevic.stow.ui.components.Pill
-import rs.lausevic.stow.ui.components.PillTone
-import rs.lausevic.stow.ui.components.RowDivider
-import rs.lausevic.stow.ui.components.SectionHeader
-import rs.lausevic.stow.ui.components.StateBox
 import rs.lausevic.stow.ui.components.StowButton
 import rs.lausevic.stow.ui.components.StowIcons
 import rs.lausevic.stow.ui.components.StowScreen
 import rs.lausevic.stow.ui.components.StowTopBar
-import rs.lausevic.stow.ui.components.TravellerChip
 import rs.lausevic.stow.ui.theme.StowShapes
 import rs.lausevic.stow.ui.theme.StowTheme
 
@@ -76,23 +67,43 @@ fun TripDetailScreen(
     settings: Settings,
     onBack: () -> Unit,
     onFinish: () -> Unit,
+    onTrashed: (Long) -> Unit,
+    onOpenTrip: (Long) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    val trip by container.trips.observeById(tripId).collectAsState(initial = null)
-    val sections by container.trips.observeSections(tripId).collectAsState(initial = emptyList())
-    val items by container.trips.observeItems(tripId).collectAsState(initial = emptyList())
-    val travellers by container.catalog.observeTravellers().collectAsState(initial = emptyList())
-    val progress by container.trips.observeProgress(tripId).collectAsState(initial = null)
+    // Flow se pravi jednom po putovanju, ne pri svakoj rekompoziciji (svaki novi Flow je
+    // nov upit nad bazom).
+    val trip by remember(tripId) { container.trips.observeById(tripId) }.collectAsState(initial = null)
+    val sections by remember(tripId) { container.trips.observeSections(tripId) }
+        .collectAsState(initial = emptyList())
+    val items by remember(tripId) { container.trips.observeItems(tripId) }
+        .collectAsState(initial = emptyList())
+    val travellers = rememberTravellers(container)
+    val progress by remember(tripId) { container.trips.observeProgress(tripId) }
+        .collectAsState(initial = null)
 
-    var filter by remember { mutableStateOf(ItemFilter.ALL) }
+    var filter by rememberSaveable { mutableStateOf(ItemFilter.ALL) }
     var explaining by remember { mutableStateOf<TripItemEntity?>(null) }
-    var exporting by remember { mutableStateOf(false) }
-    var viewOptions by remember { mutableStateOf(false) }
-    var searching by remember { mutableStateOf(false) }
-    var adding by remember { mutableStateOf(false) }
-    var query by remember { mutableStateOf("") }
+    var counting by rememberSaveable { mutableStateOf<Long?>(null) }
+    var exporting by rememberSaveable { mutableStateOf(false) }
+    var options by rememberSaveable { mutableStateOf(false) }
+    val activities by remember { container.defaults.observeActivities() }.collectAsState(initial = emptyList())
+    var searching by rememberSaveable { mutableStateOf(false) }
+    var adding by rememberSaveable { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
     var assigning by remember { mutableStateOf<TripItemEntity?>(null) }
-    var reordering by remember { mutableStateOf(false) }
+    var reordering by rememberSaveable { mutableStateOf(false) }
+    var menuItem by remember { mutableStateOf<TripItemEntity?>(null) }
+    var bagging by remember { mutableStateOf<TripItemEntity?>(null) }
+    var removed by remember { mutableStateOf<TripItemEntity?>(null) }
+    // "Nazad" prvo zatvara pretragu ili preuređivanje; tek onda napušta ekran.
+    BackHandler(enabled = searching || reordering) {
+        TripBack.close(TripBack.State(searching, reordering, query))?.let {
+            searching = it.searching
+            reordering = it.reordering
+            query = it.query
+        }
+    }
     // Pogled se seje iz podešavanja, pa se dalje menja za ovo putovanje — podešavanje je
     // podrazumevana vrednost, ne zaključana.
     var grouping by remember(settings.defaultGrouping) { mutableStateOf(settings.defaultGrouping) }
@@ -101,12 +112,24 @@ fun TripDetailScreen(
     val current = trip ?: return
     val returning = current.mode == TripMode.RETURNING
     // Pravilo količine se razrešava prema dužini putovanja — isto kao pri pravljenju.
-    val nights = current.startDate?.let { start ->
-        current.endDate?.let { end -> (end - start).toInt().takeIf { n -> n > 0 } }
+    val nights = TripRepository.nightsBetween(current.startDate, current.endDate)
+
+    // Povratak nema ni pretragu ni preuređivanje: upit koji ostane iz pakovanja bi
+    // krio stavke i kvario imenilac, a polje za njega se u povratku ne vidi.
+    LaunchedEffect(returning) {
+        if (returning) {
+            query = ""
+            searching = false
+            reordering = false
+        }
     }
 
-    val visible = remember(items, sections, filter, returning, query) {
+    val returnList = remember(items, sections) {
         val bySection = sections.associateBy { it.id }
+        ReturnList.build(items) { bySection[it.tripSectionId]?.phase ?: SectionPhase.PACKING }
+    }
+
+    val visible = remember(items, returnList, filter, returning, query) {
         // Pretraga ide preko normalizovanog naziva, pa „punjac" nađe „punjač" — ista
         // normalizacija koju koristi i poklapanje sličnih u katalogu.
         val needle = TextMatching.normalize(query)
@@ -114,10 +137,7 @@ fun TripDetailScreen(
             needle.isEmpty() || TextMatching.normalize(item.title).contains(needle)
 
         if (returning) {
-            val built = ReturnList.build(items) {
-                bySection[it.tripSectionId]?.phase ?: SectionPhase.PACKING
-            }
-            ReturnList.Result(built.included.filter(::matches), built.notTaken.filter(::matches))
+            ReturnList.Result(returnList.included.filter(::matches), returnList.notTaken.filter(::matches))
         } else {
             items.filter { item ->
                 matches(item) && when (filter) {
@@ -137,14 +157,15 @@ fun TripDetailScreen(
                     title = current.name,
                     subtitle = stringResource(
                         R.string.trip_returned_progress,
-                        progress?.returned ?: 0,
-                        visible.included.size,
+                        returnList.included.count { it.isReturned },
+                        returnList.included.size,
                     ),
                     onBack = onBack,
                     onExport = { exporting = true },
                     onToggleMode = {
                         scope.launch { container.trips.setMode(tripId, TripMode.PACKING) }
                     },
+                    onMore = { options = true },
                 )
             } else {
                 StowTopBar(
@@ -228,7 +249,7 @@ fun TripDetailScreen(
                         IconAction(
                             icon = StowIcons.More,
                             description = stringResource(R.string.trip_view_options),
-                            onClick = { viewOptions = true },
+                            onClick = { options = true },
                             bordered = false,
                         )
                     }
@@ -278,21 +299,28 @@ fun TripDetailScreen(
                             scope.launch { container.trips.toggle(item, returning) }
                         },
                         onExplain = { explaining = it },
-                        onMarkToBuy = { item ->
-                            scope.launch {
-                                val next = if (item.packStatus == PackStatus.TO_BUY) {
-                                    PackStatus.TO_PACK
-                                } else {
-                                    PackStatus.TO_BUY
-                                }
-                                container.trips.setStatus(item.id, next)
-                            }
-                        },
+                        onMenu = { menuItem = it },
                         onAssign = { assigning = it },
+                        onQuantity = { counting = it.id },
                         onReorder = { sectionId, orderedIds ->
                             scope.launch { container.trips.reorderItems(sectionId, orderedIds) }
                         },
                     )
+                }
+
+                removed?.let { item ->
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+                        UndoBar(
+                            token = item.id,
+                            onExpire = { removed = null },
+                            text = stringResource(R.string.item_removed, item.title),
+                            action = stringResource(R.string.action_undo),
+                            onAction = {
+                                removed = null
+                                scope.launch { container.trips.restoreItem(item) }
+                            },
+                        )
+                    }
                 }
 
                 message?.let { text ->
@@ -338,7 +366,14 @@ fun TripDetailScreen(
                 if (!returning && !reordering && grouping == GroupBy.SECTION) {
                     StowButton(
                         text = stringResource(R.string.trip_reorder),
-                        onClick = { reordering = true },
+                        onClick = {
+                            // Preuređuje se cela sekcija: sa filterom ili upitom bi redni
+                            // brojevi dobile samo vidljive stavke i pomešale se sa skrivenim.
+                            filter = ItemFilter.ALL
+                            query = ""
+                            searching = false
+                            reordering = true
+                        },
                         style = ButtonStyle.GHOST,
                         modifier = Modifier.weight(1f),
                     )
@@ -351,7 +386,9 @@ fun TripDetailScreen(
                         modifier = Modifier.weight(1f),
                     )
                 }
-                if (returning) {
+                // Zatvoreno putovanje se ne zatvara ponovo: brojači zaboravljanja bi se
+                // uvećali još jednom.
+                if (returning && current.completedAt == null) {
                     StowButton(
                         text = stringResource(R.string.trip_finish),
                         onClick = onFinish,
@@ -364,9 +401,21 @@ fun TripDetailScreen(
     }
 
     explaining?.let { item ->
-        WhyIsThisHereSheet(item = item, onDismiss = { explaining = null })
+        WhyIsThisHereSheet(item = item, activities = activities, onDismiss = { explaining = null })
     }
 
+
+    items.firstOrNull { it.id == counting }?.let { item ->
+        var suggested by remember(item.id, nights) { mutableStateOf<Int?>(null) }
+        LaunchedEffect(item.id, nights) { suggested = container.trips.suggestedQuantity(item.id) }
+        QuantitySheet(
+            item = item,
+            suggested = suggested,
+            onStep = { delta -> scope.launch { container.trips.stepQuantity(item.id, delta) } },
+            onReset = { scope.launch { container.trips.resetQuantity(item.id) } },
+            onDismiss = { counting = null },
+        )
+    }
 
     if (adding) {
         TripAddSheet(
@@ -378,11 +427,62 @@ fun TripDetailScreen(
             onDismiss = { adding = false },
         )
     }
-    if (viewOptions) {
-        ViewOptionsSheet(
-            grouping = grouping,
+    val archivedText = stringResource(R.string.trip_archived_done)
+    val unarchivedText = stringResource(R.string.trip_unarchived_done)
+    if (options) {
+        TripMenu(
+            container = container,
+            trip = current,
+            grouping = if (returning) null else grouping,
             onGrouping = { grouping = it },
-            onDismiss = { viewOptions = false },
+            onOpenTrip = onOpenTrip,
+            onTrashed = onTrashed,
+            onArchived = { message = if (it) archivedText else unarchivedText },
+            onClose = { options = false },
+        )
+    }
+
+    menuItem?.let { item ->
+        val toBuy = item.packStatus == PackStatus.TO_BUY
+        ActionSheet(
+            title = item.title,
+            actions = buildList {
+                val buy = if (toBuy) R.string.item_unmark_to_buy else R.string.item_mark_to_buy
+                add(
+                    TripAction(stringResource(buy)) {
+                        menuItem = null
+                        val next = if (toBuy) PackStatus.TO_PACK else PackStatus.TO_BUY
+                        scope.launch { container.trips.setStatus(item.id, next) }
+                    },
+                )
+                if (travellers.isNotEmpty()) {
+                    add(TripAction(stringResource(R.string.trip_assign)) { menuItem = null; assigning = item })
+                }
+                if (item.kind == ItemKind.ITEM) {
+                    add(TripAction(stringResource(R.string.item_change_bag)) { menuItem = null; bagging = item })
+                }
+                add(
+                    TripAction(stringResource(R.string.item_remove)) {
+                        menuItem = null
+                        scope.launch {
+                            container.trips.deleteItem(item.id)
+                            removed = item
+                        }
+                    },
+                )
+            },
+            onDismiss = { menuItem = null },
+        )
+    }
+
+    bagging?.let { item ->
+        BagSheet(
+            selected = item.bag,
+            onPick = { bag ->
+                scope.launch { container.trips.setBag(item.id, bag) }
+                bagging = null
+            },
+            onDismiss = { bagging = null },
         )
     }
 

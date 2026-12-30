@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 package rs.lausevic.stow.ui.screens
 
+import rs.lausevic.stow.ui.components.groupInset
+import rs.lausevic.stow.data.db.ruleColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -20,9 +22,7 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,7 +36,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -50,12 +49,14 @@ import rs.lausevic.stow.AppContainer
 import rs.lausevic.stow.R
 import rs.lausevic.stow.data.PhotoStore
 import rs.lausevic.stow.data.db.CatalogItemEntity
+import rs.lausevic.stow.data.model.Labels
 import rs.lausevic.stow.data.model.Bag
 import rs.lausevic.stow.data.model.ItemKind
 import rs.lausevic.stow.data.model.QuantityRule
 import rs.lausevic.stow.data.model.QuantityRuleColumns
+import rs.lausevic.stow.ui.components.StowSheet
 import rs.lausevic.stow.ui.components.ButtonStyle
-import rs.lausevic.stow.ui.components.FieldBox
+import rs.lausevic.stow.ui.components.StowTextField
 import rs.lausevic.stow.ui.components.ItemGroup
 import rs.lausevic.stow.ui.components.ItemTitle
 import rs.lausevic.stow.ui.components.MicroLabel
@@ -78,7 +79,7 @@ fun CatalogueEditSheet(
     container: AppContainer,
     existing: CatalogItemEntity?,
     onDismiss: () -> Unit,
-    onUseExisting: (CatalogItemEntity) -> Unit = {},
+    onUseExisting: (CatalogItemEntity) -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -91,12 +92,57 @@ fun CatalogueEditSheet(
     var kind by remember { mutableStateOf(existing?.kind ?: ItemKind.ITEM) }
     var bag by remember { mutableStateOf(existing?.defaultBag ?: Bag.CHECKED) }
     var photoPath by remember { mutableStateOf(existing?.photoPath) }
+    // Stara fotografija se briše tek posle čuvanja; nova se briše ako se izmena otkaže.
+    // Ranije je zamena brisala staru odmah, pa je "Otkaži" ostavljao stavku bez slike.
+    val originalPhoto = existing?.photoPath
+    fun dropUnsaved(path: String?) {
+        if (path != null && path != originalPhoto) photos.delete(path)
+    }
+    val cancel = {
+        dropUnsaved(photoPath)
+        onDismiss()
+    }
     var similar by remember { mutableStateOf<List<CatalogItemEntity>>(emptyList()) }
 
     val rule = remember(existing) {
-        existing?.let { QuantityRuleColumns(it.ruleType, it.rulePer, it.rulePlus, it.ruleCap).toRule() }
+        existing?.ruleColumns()?.toRule()
             ?: QuantityRule.Fixed(1)
     }
+
+    fun save() {
+        if (name.isBlank()) return
+        scope.launch {
+            if (existing == null) {
+                container.catalog.add(
+                    name = name,
+                    kind = kind,
+                    bag = bag,
+                    rule = rule,
+                    section = section.takeIf { it.isNotBlank() },
+                    note = note.takeIf { it.isNotBlank() },
+                    photoPath = photoPath,
+                )
+            } else {
+                container.catalog.update(
+                    item = existing,
+                    name = name,
+                    kind = kind,
+                    bag = bag,
+                    section = section.takeIf { it.isNotBlank() },
+                    note = note.takeIf { it.isNotBlank() },
+                    photoPath = photoPath,
+                )
+            }
+            if (originalPhoto != null && originalPhoto != photoPath) photos.delete(originalPhoto)
+            onDismiss()
+        }
+    }
+
+    // Izmenjeno u odnosu na otvoreno stanje: zatvaranje dodirom van ili Nazad pita.
+    val dirty = name != existing?.name.orEmpty() || note != existing?.note.orEmpty() ||
+        section != existing?.defaultSection.orEmpty() || kind != (existing?.kind ?: ItemKind.ITEM) ||
+        bag != (existing?.defaultBag ?: Bag.CHECKED) || photoPath != originalPhoto
+
 
     val picker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia(),
@@ -105,7 +151,7 @@ fun CatalogueEditSheet(
         scope.launch {
             val stored = withContext(Dispatchers.IO) { photos.import(uri) }
             if (stored != null) {
-                photos.delete(photoPath)
+                dropUnsaved(photoPath)
                 photoPath = stored
             }
         }
@@ -115,124 +161,122 @@ fun CatalogueEditSheet(
     // stavka predlagala samu sebe.
     LaunchedEffect(name, existing) {
         similar = if (existing == null && name.length >= 3) {
-            container.catalog.similarTo(name)
+            container.catalog.alreadyThere(name)
         } else {
             emptyList()
         }
     }
 
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(Color(0x85101211))
-            .clickable(onClick = onDismiss),
-        contentAlignment = Alignment.BottomCenter,
+    StowSheet(
+        onDismiss = cancel,
+        imeAware = true,
+        scrollable = true,
+        spacing = 10.dp,
+        dirty = dirty,
+        onSave = if (name.isNotBlank()) ::save else null,
     ) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
-                .clip(StowShapes.sheet)
-                .background(MaterialTheme.colorScheme.surface)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 18.dp, vertical = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text(
-                text = stringResource(
-                    if (existing == null) R.string.catalogue_add else R.string.action_edit,
-                ),
-                style = MaterialTheme.typography.headlineSmall,
-            )
+        Text(
+            text = stringResource(
+                if (existing == null) R.string.catalogue_add else R.string.action_edit,
+            ),
+            style = MaterialTheme.typography.headlineSmall,
+        )
 
-            SheetTextField(stringResource(R.string.catalogue_field_name), name) { name = it }
+        SheetTextField(stringResource(R.string.catalogue_field_name), name) { name = it }
 
-            if (similar.isNotEmpty()) {
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(StowShapes.card)
-                        .background(c.alertSoft)
-                        .padding(13.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    MicroLabel(stringResource(R.string.fuzzy_title), color = c.alert)
-                    Text(
-                        text = stringResource(R.string.fuzzy_body, name),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = c.ink2,
-                    )
-                    ItemGroup {
-                        similar.forEachIndexed { index, candidate ->
-                            Row(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .clickable { onUseExisting(candidate); onDismiss() }
-                                    .padding(vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Column(Modifier.weight(1f)) {
-                                    ItemTitle(candidate.name, done = false)
-                                    MicroLabel(
-                                        stringResource(
-                                            R.string.catalogue_used_times,
-                                            candidate.timesUsed,
-                                        ),
-                                        Modifier.padding(top = 2.dp),
-                                    )
-                                }
-                                MicroLabel(stringResource(R.string.fuzzy_use_existing), color = c.accent)
+        if (similar.isNotEmpty()) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(StowShapes.card)
+                    .background(c.alertSoft)
+                    .padding(13.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                MicroLabel(stringResource(R.string.fuzzy_title), color = c.alert)
+                Text(
+                    text = stringResource(R.string.fuzzy_body, name),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = c.ink2,
+                )
+                ItemGroup {
+                    similar.forEachIndexed { index, candidate ->
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable { cancel(); onUseExisting(candidate) }
+                                .groupInset()
+                                .padding(vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                ItemTitle(candidate.name, done = false)
+                                MicroLabel(
+                                    stringResource(
+                                        R.string.catalogue_used_times,
+                                        candidate.timesUsed,
+                                    ),
+                                    Modifier.padding(top = 2.dp),
+                                )
                             }
-                            if (index != similar.lastIndex) RowDivider()
+                            MicroLabel(stringResource(R.string.fuzzy_use_existing), color = c.accent)
                         }
+                        if (index != similar.lastIndex) RowDivider()
                     }
                 }
             }
+        }
 
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            MicroLabel(stringResource(R.string.catalogue_field_kind))
+            SegmentedControl(
+                options = ItemKind.entries,
+                selected = kind,
+                label = {
+                    stringResource(
+                        if (it == ItemKind.TASK) R.string.catalogue_kind_task
+                        else R.string.catalogue_kind_item,
+                    )
+                },
+                onSelect = { kind = it },
+            )
+        }
+
+        // Zadatak nema torbu ni kolicinu — nije predmet, pa ta polja nestaju umesto
+        // da stoje onemogucena.
+        if (kind == ItemKind.ITEM) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                MicroLabel(stringResource(R.string.catalogue_field_kind))
+                MicroLabel(stringResource(R.string.catalogue_field_bag))
                 SegmentedControl(
-                    options = ItemKind.entries,
-                    selected = kind,
-                    label = {
-                        stringResource(
-                            if (it == ItemKind.TASK) R.string.catalogue_kind_task
-                            else R.string.catalogue_kind_item,
-                        )
-                    },
-                    onSelect = { kind = it },
+                    options = Bag.entries,
+                    selected = bag,
+                    label = { stringResource(Labels.bag(it)) },
+                    onSelect = { bag = it },
                 )
             }
+        }
 
-            // Zadatak nema torbu ni kolicinu — nije predmet, pa ta polja nestaju umesto
-            // da stoje onemogucena.
-            if (kind == ItemKind.ITEM) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    MicroLabel(stringResource(R.string.catalogue_field_bag))
-                    SegmentedControl(
-                        options = Bag.entries,
-                        selected = bag,
-                        label = {
-                            stringResource(
-                                when (it) {
-                                    Bag.CHECKED -> R.string.bag_checked
-                                    Bag.CARRY_ON -> R.string.bag_carry_on
-                                    Bag.PERSONAL -> R.string.bag_personal
-                                    Bag.UNASSIGNED -> R.string.bag_unassigned
-                                },
+        SheetTextField(stringResource(R.string.catalogue_field_section), section) { section = it }
+        SheetTextField(stringResource(R.string.catalogue_field_note), note) { note = it }
+
+        if (kind == ItemKind.ITEM) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // Ceo red (slicica i tekst) bira sliku, ne samo slicica.
+                Row(
+                    Modifier
+                        .weight(1f)
+                        .clip(StowShapes.field)
+                        .clickable {
+                            picker.launch(
+                                PickVisualMediaRequest(
+                                    ActivityResultContracts.PickVisualMedia.ImageOnly,
+                                ),
                             )
                         },
-                        onSelect = { bag = it },
-                    )
-                }
-            }
-
-            SheetTextField(stringResource(R.string.catalogue_field_section), section) { section = it }
-            SheetTextField(stringResource(R.string.catalogue_field_note), note) { note = it }
-
-            if (kind == ItemKind.ITEM) {
-                Row(
-                    Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -240,14 +284,7 @@ fun CatalogueEditSheet(
                         Modifier
                             .size(72.dp)
                             .clip(StowShapes.field)
-                            .background(c.surface2)
-                            .clickable {
-                                picker.launch(
-                                    PickVisualMediaRequest(
-                                        ActivityResultContracts.PickVisualMedia.ImageOnly,
-                                    ),
-                                )
-                            },
+                            .background(c.surface2),
                         contentAlignment = Alignment.Center,
                     ) {
                         val bitmap = rememberPhoto(photos, photoPath)
@@ -274,59 +311,33 @@ fun CatalogueEditSheet(
                             modifier = Modifier.padding(top = 3.dp),
                         )
                     }
-                    if (photoPath != null) {
-                        MicroLabel(
-                            stringResource(R.string.catalogue_photo_remove),
-                            Modifier.clickable {
-                                photos.delete(photoPath)
-                                photoPath = null
-                            },
-                            color = c.alert,
-                        )
-                    }
+                }
+                if (photoPath != null) {
+                    MicroLabel(
+                        stringResource(R.string.catalogue_photo_remove),
+                        Modifier.clickable {
+                            dropUnsaved(photoPath)
+                            photoPath = null
+                        },
+                        color = c.alert,
+                    )
                 }
             }
+        }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StowButton(
-                    text = stringResource(R.string.action_cancel),
-                    onClick = onDismiss,
-                    style = ButtonStyle.GHOST,
-                    modifier = Modifier.weight(1f),
-                )
-                StowButton(
-                    text = stringResource(R.string.action_save),
-                    onClick = {
-                        if (name.isBlank()) return@StowButton
-                        scope.launch {
-                            if (existing == null) {
-                                container.catalog.add(
-                                    name = name,
-                                    kind = kind,
-                                    bag = bag,
-                                    rule = rule,
-                                    section = section.takeIf { it.isNotBlank() },
-                                    note = note.takeIf { it.isNotBlank() },
-                                    photoPath = photoPath,
-                                )
-                            } else {
-                                container.catalog.update(
-                                    item = existing,
-                                    name = name,
-                                    kind = kind,
-                                    bag = bag,
-                                    section = section.takeIf { it.isNotBlank() },
-                                    note = note.takeIf { it.isNotBlank() },
-                                    photoPath = photoPath,
-                                )
-                            }
-                            onDismiss()
-                        }
-                    },
-                    enabled = name.isNotBlank(),
-                    modifier = Modifier.weight(1f),
-                )
-            }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StowButton(
+                text = stringResource(R.string.action_cancel),
+                onClick = cancel,
+                style = ButtonStyle.GHOST,
+                modifier = Modifier.weight(1f),
+            )
+            StowButton(
+                text = stringResource(R.string.action_save),
+                onClick = ::save,
+                enabled = name.isNotBlank(),
+                modifier = Modifier.weight(1f),
+            )
         }
     }
 }
@@ -360,18 +371,5 @@ private fun rememberPhoto(
 }
 
 @Composable
-private fun SheetTextField(label: String, value: String, onValueChange: (String) -> Unit) {
-    val c = StowTheme.state
-    FieldBox(label = label, modifier = Modifier.fillMaxWidth()) {
-        BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
-            textStyle = LocalTextStyle.current.merge(
-                MaterialTheme.typography.titleSmall.copy(color = MaterialTheme.colorScheme.onSurface),
-            ),
-            singleLine = true,
-            cursorBrush = SolidColor(c.accent),
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
-}
+private fun SheetTextField(label: String, value: String, onValueChange: (String) -> Unit) =
+    StowTextField(label = label, value = value, onValueChange = onValueChange)

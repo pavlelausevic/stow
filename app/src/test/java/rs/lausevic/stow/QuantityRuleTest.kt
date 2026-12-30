@@ -68,4 +68,37 @@ class QuantityRuleTest {
             assertEquals(rule, QuantityRuleColumns.from(rule).toRule())
         }
     }
+
+    @Test
+    fun `the rule text is built from one place for the list and the PDF`() {
+        val parts = rs.lausevic.stow.data.model.Labels.quantityRule(
+            rs.lausevic.stow.data.model.ItemKind.ITEM, rs.lausevic.stow.data.model.RuleType.PER_NIGHTS,
+            per = 2, plus = 1, cap = 5,
+        )
+        assertEquals(
+            listOf(
+                rs.lausevic.stow.R.string.quantity_per_nights_n to 2,
+                rs.lausevic.stow.R.string.quantity_plus to 1,
+                rs.lausevic.stow.R.string.quantity_cap to 5,
+            ),
+            parts.map { it.res to it.arg },
+        )
+        val socks = rs.lausevic.stow.data.model.Labels.quantityRule(
+            rs.lausevic.stow.data.model.ItemKind.ITEM, rs.lausevic.stow.data.model.RuleType.PER_NIGHTS,
+            per = 1, plus = 2, cap = null,
+        )
+        assertEquals(
+            "1 po danu, rezerva 1",
+            listOf(rs.lausevic.stow.R.string.quantity_per_day to 1, rs.lausevic.stow.R.string.quantity_plus to 1),
+            socks.map { it.res to it.arg },
+        )
+        assertEquals(
+            "zadatak nema količinu",
+            emptyList<rs.lausevic.stow.data.model.Labels.Part>(),
+            rs.lausevic.stow.data.model.Labels.quantityRule(
+                rs.lausevic.stow.data.model.ItemKind.TASK, rs.lausevic.stow.data.model.RuleType.PER_NIGHTS,
+                per = 1, plus = null, cap = null,
+            ),
+        )
+    }
 }

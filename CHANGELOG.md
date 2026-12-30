@@ -3,6 +3,31 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.1.0] — unreleased
+
+### Added
+- Set the number of pieces of any item on a trip by hand, above the suggested number too. A hand-set number is marked and a date change does not overwrite it without asking.
+- Default contents you edit in Settings (always, per kind of stay, from 5 and 14 nights, per activity), replacing the built-in templates; twelve activities and your own.
+- "−" goes down to zero: the item stays on the list and is left out of the totals.
+- Long press on an item opens a menu (to buy, traveller, bag, remove with Undo); long press on a trip opens its options.
+- A calendar under the nights field; editing, copying and archiving trips; a trash that empties after 30 days.
+
+### Changed
+- New items on a trip belong to "Me" instead of "Shared".
+- Long press on an item no longer marks it "to buy" directly; it is the first entry of the menu.
+- The widget lists every unpacked item and fills its height, with larger rows.
+- "Undo" bars show how much time is left.
+- Underwear and socks default to one per day of the trip plus one spare, with no limit of ten. Catalogue items you edited keep their rule; trips already made change only if you accept the recalculation.
+
+### Fixed
+- The built-in travellers are named in the app language.
+- Press highlight covers the whole row, and dates no longer show a rectangular frame.
+- Backups and seed updates no longer lose data or duplicate items; dates follow the app language; plural forms in Serbian.
+
+### Known limitations (planned for later)
+- Tapping the circle on the widget opens the app; it does not tick the item off.
+- On narrow screens the "Add item" button can be shortened to "Add" (in Serbian "Dodaj") when "Tidy up" is shown.
+
 ## [1.0] — unreleased
 
 First version.

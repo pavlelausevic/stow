@@ -15,11 +15,7 @@ import rs.lausevic.stow.data.db.StowDatabase
 import java.io.File
 
 /**
- * Šema je na verziji 1, pa migracija još nema — ali je infrastruktura koja ih testira
- * ono što se plaća unapred.
- *
- * Ovo tvrdi tri stvari koje su na verziji 1 proverljive i koje bi, da se propuste,
- * migracije kasnije učinile nemogućim:
+ * Tri stvari koje bi, da se propuste, migracije učinile nemogućim:
  *
  *  1. Izvezena šema je **commit-ovana**. Bez fajla u repou `MigrationTestHelper` nema
  *     od čega da kreće i prvi `MIGRATION_1_2` se ne može ni napisati.
@@ -32,7 +28,10 @@ import java.io.File
 @Config(sdk = [34])
 class SchemaTest {
 
-    private val schemaFile = File("schemas/${StowDatabase::class.java.canonicalName}/2.json")
+    // Najnovija izvezena šema; mora biti ona koju kod pravi.
+    private val schemaFile = File("schemas/${StowDatabase::class.java.canonicalName}")
+        .listFiles { f -> f.name.endsWith(".json") }!!
+        .maxBy { it.nameWithoutExtension.toInt() }
 
     @Test
     fun `the exported schema is committed`() {
@@ -46,12 +45,11 @@ class SchemaTest {
     @Test
     fun `the committed schema matches what the code creates`() {
         val committed = JSONObject(schemaFile.readText()).getJSONObject("database")
-        assertEquals(2, committed.getInt("version"))
-
         val context = ApplicationProvider.getApplicationContext<Context>()
         val db = Room.inMemoryDatabaseBuilder(context, StowDatabase::class.java)
             .allowMainThreadQueries().build()
         val live = db.openHelper.writableDatabase
+        assertEquals("najnovija šema u repou je verzija baze", live.version, committed.getInt("version"))
 
         val liveTables = mutableSetOf<String>()
         live.query("SELECT name FROM sqlite_master WHERE type='table'").use { cursor ->

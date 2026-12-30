@@ -18,16 +18,17 @@ permission appears. It has already earned its keep: it caught `androidx.glance` 
 WorkManager, which declares `ACCESS_NETWORK_STATE`. The widget is plain `RemoteViews` now.
 
 **A catalogue, not a list of strings.** Three layers, and the distinction between them is
-the architecture: the **catalogue** is what you own, **templates** are blueprints that
-reference it live, and **trips are snapshots** — deep-copied at creation, so editing the
+the architecture: the **catalogue** is what you own, **default contents** say what goes
+on a trip for each kind of stay, length and activity, and **trips are snapshots** — deep-copied at creation, so editing the
 catalogue never mutates a trip that already exists. The one thing a snapshot does follow
 is the language: a row the seed put there keeps its key and is shown in Serbian or
 English accordingly, while anything you typed yourself is never touched. See
 [ARCHITECTURE.md](ARCHITECTURE.md).
 
 **Generation you can inspect and correct.** A short questionnaire composes a list from
-rule-based fragments. Every generated item records which rule put it there, and a "why is
-this here?" affordance shows it. The competitors do this probabilistically and get it
+groups you edit yourself in Settings: what always goes, what goes to a hotel or a campsite,
+from five nights, for skiing or a flight. Every generated item records which group put it
+there, and a "why is this here?" affordance shows it. The competitors do this probabilistically and get it
 wrong in ways you can neither see nor fix.
 
 **A PDF writer written from scratch.** Trips export as PDFs whose checkboxes are real
@@ -72,11 +73,11 @@ JDK 17+, Android SDK 37. No signing config is required for a debug build.
 | Jetpack Compose + Material 3 | The UI toolkit. Material 3 supplies the colour-scheme plumbing; the palette itself is fixed and dynamic colour is off. |
 | Room | The database, with exported schemas committed and asserted against the code. |
 | DataStore | Four settings and a seed version. |
-| navigation-compose | Type-safe routes between eight destinations. |
+| navigation-compose | Routes between the app's screens. |
 | kotlinx-serialization | JSON export/import and the seed file. |
 
 Deliberately absent: no dependency injection framework (the graph is one database, one
-DataStore and four repositories — it fits in `AppContainer`); no `kotlinx-datetime` or
+DataStore and a handful of repositories — it fits in `AppContainer`); no `kotlinx-datetime` or
 desugaring (`minSdk 26` is exactly where `java.time` is native); no PDF library; no image
 loader (every photo is already local and downscaled to 1024 px, so loading one is "read a
 small JPEG"); no `androidx.exifinterface` (the platform one reads from a stream from API
@@ -85,7 +86,7 @@ widget is plain `RemoteViews`); no analytics, crash reporting, Firebase or Play 
 
 ## Tests
 
-`./gradlew check` runs 77 unit tests and the manifest check. Three of them are worth
+`./gradlew check` runs 94 unit tests and the manifest check. Three of them are worth
 pointing at:
 
 The PDF tests parse the **emitted bytes**, not the writer's internals — they walk the xref
@@ -93,13 +94,14 @@ table to confirm every offset points at the object it claims, assert each checkb
 appearance states, and check that Serbian text never leaves as a Latin-1 literal. A PDF is
 correct exactly when what was written can be read back.
 
-The seed tests assert that every item key the wizard rules mention actually exists in the
-seed. A rule pointing at a missing key silently does nothing, so "beach" would ship without
-a swimsuit and nobody would find out until the airport.
+The seed tests assert that every item key the default contents mention actually exists in
+the seed. A group pointing at a missing key silently does nothing, so "beach" would ship
+without a swimsuit and nobody would find out until the airport. The rules themselves are a
+table in [RULES.md](RULES.md), and the pure functions behind
+them get randomised tests with a fixed seed.
 
 The schema test compares the committed schema against the database the code actually
-creates. The schema is at version 2 — a trip row gained the seed key that lets a
-pre-seeded name follow the app language — and both versions are committed, because a
+creates. The schema is at version 4 and every version is committed, because a
 schema file that has drifted from the code is a migration written against a document that
 lies, and that is cheaper to prevent than to debug.
 

@@ -1,6 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 package rs.lausevic.stow.ui.components
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -47,7 +57,7 @@ import rs.lausevic.stow.ui.theme.StowTheme
  *      aktivna navigacija je pilula iza ikone, fokus polja je unutrašnji prsten.
  */
 
-/** Verzalna mikro-oznaka: RUČNI, PREDATI, naziv sekcije. Jedino mesto gde verzal ostaje. */
+/** Mikro-oznaka: naziv polja ili sekcije, brojač, napomena. Rečenični slog. */
 @Composable
 fun MicroLabel(
     text: String,
@@ -55,7 +65,7 @@ fun MicroLabel(
     color: Color = StowTheme.state.muted,
 ) {
     Text(
-        text = text.uppercase(),
+        text = text,
         style = MaterialTheme.typography.labelSmall,
         color = color,
         modifier = modifier,
@@ -79,7 +89,7 @@ fun Pill(
         PillTone.SOLID -> Triple(c.onInk, c.ink, c.ink)
     }
     Text(
-        text = text.uppercase(),
+        text = text,
         style = MaterialTheme.typography.labelSmall,
         color = fg,
         maxLines = 1,
@@ -163,15 +173,18 @@ fun ItemGroup(
             .fillMaxWidth()
             .clip(StowShapes.group)
             .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, c.line, StowShapes.group)
-            .padding(horizontal = 13.dp)
-            // Ploča je zaobljena, pa i pritisak na red mora biti. Bez ovog isečka
-            // highlight prvog i poslednjeg reda ima oštre uglove preko zaobljenja.
-            .clip(StowShapes.group),
+            // Isečak je i za pritisak: red ide do ivica, a uglovi prate ploču.
+            .border(1.dp, c.line, StowShapes.group),
     ) {
         content()
     }
 }
+
+/**
+ * Uvlačenje sadržaja reda u [ItemGroup]. Ide POSLE `clickable`, da isticanje na dodir
+ * pokrije ceo red do ivica ploče.
+ */
+fun Modifier.groupInset(): Modifier = padding(horizontal = 13.dp)
 
 /** Uvučena crta između redova u ploči. Poslednji red je ne dobija. */
 @Composable
@@ -179,6 +192,7 @@ fun RowDivider() {
     Box(
         Modifier
             .fillMaxWidth()
+            .groupInset()
             .height(1.dp)
             .background(StowTheme.state.line),
     )
@@ -189,6 +203,7 @@ fun RowDivider() {
 fun StowCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
     borderColor: Color? = null,
     content: @Composable () -> Unit,
 ) {
@@ -202,7 +217,13 @@ fun StowCard(
                 BorderStroke(if (borderColor != null) 1.5.dp else 1.dp, borderColor ?: c.line),
                 StowShapes.card,
             )
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+            .then(
+                if (onClick != null) {
+                    Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                } else {
+                    Modifier
+                },
+            ),
     ) {
         content()
     }
@@ -326,8 +347,8 @@ fun <T> FilterRow(
         items(options) { option ->
             val on = option == selected
             Text(
-                text = label(option).uppercase(),
-                style = MaterialTheme.typography.labelSmall,
+                text = label(option),
+                style = MaterialTheme.typography.labelMedium,
                 color = if (on) c.onInk else c.ink2,
                 maxLines = 1,
                 modifier = Modifier
@@ -376,8 +397,8 @@ fun <T> SegmentedControl(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = label(option).uppercase(),
-                    style = MaterialTheme.typography.labelSmall,
+                    text = label(option),
+                    style = MaterialTheme.typography.labelMedium,
                     color = if (on) c.onInk else c.ink2,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -508,4 +529,64 @@ fun ItemTitle(text: String, done: Boolean, modifier: Modifier = Modifier) {
         overflow = TextOverflow.Ellipsis,
         modifier = modifier,
     )
+}
+
+/** Koliko dugo stoji ponuda "Poništi". */
+const val UNDO_MILLIS = 5_000
+
+/**
+ * Poruka sa jednom radnjom ("Poništi"), iznad donje navigacije, sa linijom koja ističe.
+ * Sama meri vreme i zove [onExpire]; [token] je ono što se poništava, pa nova radnja kreće
+ * ispočetka.
+ */
+@Composable
+fun UndoBar(
+    token: Any,
+    text: String,
+    action: String,
+    onAction: () -> Unit,
+    onExpire: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val c = StowTheme.state
+    val left = remember(token) { Animatable(1f) }
+    val expire by rememberUpdatedState(onExpire)
+    // Rok meri `delay`, ne animacija: sa isključenim animacijama ona završi odmah.
+    LaunchedEffect(token) {
+        launch { left.animateTo(0f, tween(UNDO_MILLIS, easing = LinearEasing)) }
+        delay(UNDO_MILLIS.toLong())
+        expire()
+    }
+    Box(
+        modifier
+            .fillMaxWidth()
+            .padding(16.dp)
+            .clip(StowShapes.card)
+            .background(c.ink),
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(text, style = MaterialTheme.typography.bodyMedium, color = c.onInk, modifier = Modifier.weight(1f))
+            Text(
+                action,
+                style = MaterialTheme.typography.labelLarge,
+                color = c.onInk,
+                modifier = Modifier
+                    .clip(StowShapes.pill)
+                    .clickable(onClick = onAction)
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+            )
+        }
+        Box(
+            Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth(left.value)
+                .height(3.dp)
+                .background(c.accentSoft),
+        )
+    }
 }

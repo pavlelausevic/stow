@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 package rs.lausevic.stow.ui.screens
 
+import rs.lausevic.stow.data.model.Labels
+import rs.lausevic.stow.data.model.Bag
+import rs.lausevic.stow.ui.components.groupInset
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -14,18 +17,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.LocalTextStyle
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.SolidColor
-import rs.lausevic.stow.ui.components.FieldBox
+import rs.lausevic.stow.ui.components.StowSheet
+import rs.lausevic.stow.ui.components.StowTextField
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import rs.lausevic.stow.data.db.TravellerEntity
 import rs.lausevic.stow.data.model.GroupBy
+import rs.lausevic.stow.domain.TripEdit
 import rs.lausevic.stow.ui.components.ButtonStyle
 import rs.lausevic.stow.ui.components.ItemGroup
 import rs.lausevic.stow.ui.components.RowDivider
@@ -39,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import rs.lausevic.stow.R
 import rs.lausevic.stow.data.db.TripItemEntity
@@ -57,6 +56,7 @@ internal fun ReturnModeBar(
     onBack: () -> Unit,
     onExport: () -> Unit,
     onToggleMode: () -> Unit,
+    onMore: () -> Unit,
 ) {
     val c = StowTheme.state
     Column(Modifier.fillMaxWidth()) {
@@ -74,6 +74,7 @@ internal fun ReturnModeBar(
                 description = stringResource(R.string.action_back),
                 onClick = onBack,
                 bordered = false,
+                tint = c.onInk,
             )
             Column(Modifier.weight(1f)) {
                 Text(
@@ -81,6 +82,7 @@ internal fun ReturnModeBar(
                     style = MaterialTheme.typography.headlineMedium,
                     color = c.onInk,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 MicroLabel(subtitle, Modifier.padding(top = 3.dp), color = c.onInk.copy(alpha = 0.75f))
             }
@@ -89,12 +91,21 @@ internal fun ReturnModeBar(
                 description = stringResource(R.string.trip_export_pdf),
                 onClick = onExport,
                 bordered = false,
+                tint = c.onInk,
             )
             IconAction(
                 icon = StowIcons.SwapMode,
                 description = stringResource(R.string.trip_mode_toggle),
                 onClick = onToggleMode,
                 bordered = false,
+                tint = c.onInk,
+            )
+            IconAction(
+                icon = StowIcons.More,
+                description = stringResource(R.string.trip_menu_trip),
+                onClick = onMore,
+                bordered = false,
+                tint = c.onInk,
             )
         }
         HazardStripe()
@@ -131,93 +142,141 @@ private fun HazardStripe() {
 
 
 @Composable
-internal fun WhyIsThisHereSheet(item: TripItemEntity, onDismiss: () -> Unit) {
+internal fun WhyIsThisHereSheet(
+    item: TripItemEntity,
+    activities: List<rs.lausevic.stow.data.db.ActivityEntity>,
+    onDismiss: () -> Unit,
+) {
     val c = StowTheme.state
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(Color(0x85101211))
-            .clickable(onClick = onDismiss),
-        contentAlignment = Alignment.BottomCenter,
-    ) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.navigationBars)
-                .clip(StowShapes.sheet)
-                .background(MaterialTheme.colorScheme.surface)
-                .padding(horizontal = 18.dp, vertical = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(11.dp),
-        ) {
-            Text(stringResource(R.string.why_title), style = MaterialTheme.typography.headlineSmall)
+    StowSheet(onDismiss = onDismiss, spacing = 11.dp) {
+        Text(stringResource(R.string.why_title), style = MaterialTheme.typography.headlineSmall)
+        if (item.ruleId != null) {
             Text(
                 text = stringResource(R.string.why_body, item.title),
                 style = MaterialTheme.typography.bodyMedium,
                 color = c.ink2,
             )
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(StowShapes.field)
-                    .background(c.accentSoft)
-                    .padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(3.dp),
-            ) {
-                MicroLabel(stringResource(R.string.why_rule), color = c.accent)
-                Text(
-                    text = item.ruleId.orEmpty(),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = c.ink,
-                )
-            }
+        }
+        Text(
+            text = ruleSentence(item.ruleId, activities),
+            style = MaterialTheme.typography.bodyMedium,
+            color = c.ink,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(StowShapes.field)
+                .background(c.accentSoft)
+                .padding(12.dp),
+        )
+        if (item.ruleId != null) {
             Text(
-                text = ruleSentence(item.ruleId),
-                style = MaterialTheme.typography.bodyMedium,
-                color = c.ink2,
-            )
-            StowButton(
-                text = stringResource(R.string.action_ok),
-                onClick = onDismiss,
-                modifier = Modifier.fillMaxWidth(),
+                text = stringResource(R.string.why_change),
+                style = MaterialTheme.typography.bodySmall,
+                color = c.muted,
             )
         }
+        StowButton(
+            text = stringResource(R.string.action_ok),
+            onClick = onDismiss,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 
 /**
- * Pogled na listu: kako se grupiše.
- *
- * Stoji do filtera, a ne kao još jedna ikona u zaglavlju — i filter i grupisanje menjaju
- * kako lista izgleda, a ne šta u njoj piše.
+ * Ručna količina jedne stavke. Svaki dodir se odmah upisuje; "Vrati na predloženo" radi
+ * samo dok je broj ručni.
  */
 @Composable
-internal fun ViewOptionsSheet(
-    grouping: GroupBy,
-    onGrouping: (GroupBy) -> Unit,
+internal fun QuantitySheet(
+    item: TripItemEntity,
+    suggested: Int?,
+    onStep: (Int) -> Unit,
+    onReset: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val c = StowTheme.state
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(Color(0x85101211))
-            .clickable(onClick = onDismiss),
-        contentAlignment = Alignment.BottomCenter,
-    ) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.navigationBars)
-                .clip(StowShapes.sheet)
-                .background(MaterialTheme.colorScheme.surface)
-                .padding(horizontal = 18.dp, vertical = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+    StowSheet(onDismiss = onDismiss, spacing = 14.dp) {
+        Text(
+            item.title,
+            style = MaterialTheme.typography.headlineSmall,
+            modifier = Modifier.fillMaxWidth(),
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                stringResource(R.string.trip_view_options),
-                style = MaterialTheme.typography.headlineSmall,
+            StowButton(
+                text = "−",
+                onClick = { onStep(-1) },
+                style = ButtonStyle.GHOST,
+                modifier = Modifier.weight(1f),
             )
+            Text(
+                (item.quantityCount ?: TripEdit.NO_NUMBER).toString(),
+                style = MaterialTheme.typography.headlineMedium,
+                modifier = Modifier.weight(1f),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
+            StowButton(
+                text = "+",
+                onClick = { onStep(1) },
+                style = ButtonStyle.GHOST,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        val note = listOfNotNull(
+            if (item.quantityManual) stringResource(R.string.quantity_manual) else null,
+            suggested?.let { stringResource(R.string.quantity_suggested, it) },
+        )
+        // Red i dugme stoje uvek (dugme sivo dok broj nije ručni): list je vezan za dno, pa bi
+        // njihovo pojavljivanje posle prvog dodira pomerilo "+" ispod prsta.
+        MicroLabel(
+            note.joinToString(" · ").ifEmpty { " " },
+            Modifier.align(Alignment.CenterHorizontally),
+            color = c.muted,
+        )
+        StowButton(
+            text = stringResource(R.string.quantity_reset),
+            onClick = onReset,
+            style = ButtonStyle.GHOST,
+            enabled = item.quantityManual,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        StowButton(
+            text = stringResource(R.string.action_ok),
+            onClick = onDismiss,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
 
+/** Radnja nad putovanjem u listu opcija. */
+internal data class TripAction(val label: String, val onClick: () -> Unit)
+
+/**
+ * Opcije putovanja: kako se lista grupiše (samo pri pakovanju) i radnje nad samim
+ * putovanjem (izmena, kopija, arhiva, kanta). Stoji do filtera, a ne kao još jedna
+ * ikona u zaglavlju.
+ */
+@Composable
+internal fun TripOptionsSheet(
+    grouping: GroupBy?,
+    onGrouping: (GroupBy) -> Unit,
+    actions: List<TripAction>,
+    onDismiss: () -> Unit,
+) {
+    val c = StowTheme.state
+    StowSheet(onDismiss = onDismiss, spacing = 14.dp) {
+        Text(
+            stringResource(R.string.trip_menu_trip),
+            style = MaterialTheme.typography.headlineSmall,
+            modifier = Modifier.fillMaxWidth(),
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
+
+        if (grouping != null) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 MicroLabel(stringResource(R.string.trip_grouping))
                 SegmentedControl(
@@ -239,18 +298,81 @@ internal fun ViewOptionsSheet(
             if (grouping != GroupBy.SECTION) {
                 MicroLabel(stringResource(R.string.trip_reorder_only_sections), color = c.muted)
             }
-            StowButton(
-                text = stringResource(R.string.action_ok),
-                onClick = onDismiss,
-                modifier = Modifier.fillMaxWidth(),
-            )
+        }
+
+        ActionRows(actions)
+    }
+}
+
+/** Meni radnji nad jednom stvari (putovanje, stavka): naslov i redovi. */
+@Composable
+internal fun ActionSheet(title: String, actions: List<TripAction>, onDismiss: () -> Unit) {
+    StowSheet(onDismiss = onDismiss, spacing = 14.dp) {
+        Text(
+            title,
+            style = MaterialTheme.typography.headlineSmall,
+            modifier = Modifier.fillMaxWidth(),
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
+        ActionRows(actions)
+    }
+}
+
+@Composable
+private fun ActionRows(actions: List<TripAction>) {
+    val c = StowTheme.state
+    ItemGroup {
+        actions.forEachIndexed { index, action ->
+            if (index > 0) RowDivider()
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = action.onClick)
+                    .groupInset()
+                    .padding(vertical = 13.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(action.label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                Icon(StowIcons.Chevron, null, tint = c.ink2, modifier = Modifier.size(18.dp))
+            }
+        }
+    }
+}
+
+/** Torba jedne stavke; isti izgled kao dodela putnika. */
+@Composable
+internal fun BagSheet(selected: Bag, onPick: (Bag) -> Unit, onDismiss: () -> Unit) {
+    val c = StowTheme.state
+    StowSheet(onDismiss = onDismiss, spacing = 12.dp) {
+        Text(stringResource(R.string.item_change_bag), style = MaterialTheme.typography.headlineSmall)
+        ItemGroup {
+            Bag.entries.forEachIndexed { index, bag ->
+                if (index > 0) RowDivider()
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable { onPick(bag) }
+                        .groupInset()
+                        .padding(vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        stringResource(Labels.bag(bag)),
+                        style = MaterialTheme.typography.titleSmall,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (selected == bag) {
+                        Icon(StowIcons.Check, null, tint = c.ink, modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
         }
     }
 }
 
 /**
  * Dodela putnika jednoj stavci. „Zajedničko" je prva stavka, ne izostavljena — ono je
- * podrazumevano stanje i mora se moći vratiti.
+ * rukom izabrano stanje; nova stavka dobija „Ja".
  */
 @Composable
 internal fun AssignTravellerSheet(
@@ -259,40 +381,24 @@ internal fun AssignTravellerSheet(
     onPick: (Long?) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(Color(0x85101211))
-            .clickable(onClick = onDismiss),
-        contentAlignment = Alignment.BottomCenter,
-    ) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.navigationBars)
-                .clip(StowShapes.sheet)
-                .background(MaterialTheme.colorScheme.surface)
-                .padding(horizontal = 18.dp, vertical = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(
-                stringResource(R.string.trip_assign),
-                style = MaterialTheme.typography.headlineSmall,
+    StowSheet(onDismiss = onDismiss, spacing = 12.dp) {
+        Text(
+            stringResource(R.string.trip_assign),
+            style = MaterialTheme.typography.headlineSmall,
+        )
+        ItemGroup {
+            AssignRow(
+                name = null,
+                selected = selectedId == null,
+                onClick = { onPick(null) },
             )
-            ItemGroup {
+            travellers.forEach { traveller ->
+                RowDivider()
                 AssignRow(
-                    name = null,
-                    selected = selectedId == null,
-                    onClick = { onPick(null) },
+                    name = traveller.name,
+                    selected = selectedId == traveller.id,
+                    onClick = { onPick(traveller.id) },
                 )
-                travellers.forEach { traveller ->
-                    RowDivider()
-                    AssignRow(
-                        name = traveller.name,
-                        selected = selectedId == traveller.id,
-                        onClick = { onPick(traveller.id) },
-                    )
-                }
             }
         }
     }
@@ -306,6 +412,7 @@ private fun AssignRow(name: String?, selected: Boolean, onClick: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
+            .groupInset()
             .padding(vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(11.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -331,25 +438,10 @@ private fun AssignRow(name: String?, selected: Boolean, onClick: () -> Unit) {
  */
 @Composable
 internal fun TripSearchField(value: String, onValueChange: (String) -> Unit) {
-    val c = StowTheme.state
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
-
-    FieldBox(
+    StowTextField(
         label = stringResource(R.string.trip_search_hint),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
-            textStyle = LocalTextStyle.current.merge(
-                MaterialTheme.typography.titleSmall.copy(color = MaterialTheme.colorScheme.onSurface),
-            ),
-            singleLine = true,
-            cursorBrush = SolidColor(c.accent),
-            modifier = Modifier
-                .fillMaxWidth()
-                .focusRequester(focus),
-        )
-    }
+        value = value,
+        onValueChange = onValueChange,
+        autoFocus = true,
+    )
 }

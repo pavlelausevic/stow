@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package rs.lausevic.stow.ui.screens
 
+import rs.lausevic.stow.ui.components.groupInset
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -41,6 +42,7 @@ import rs.lausevic.stow.R
 import rs.lausevic.stow.data.db.TravellerEntity
 import rs.lausevic.stow.data.db.TripEntity
 import rs.lausevic.stow.data.repo.PdfExporter
+import rs.lausevic.stow.ui.components.StowSheet
 import rs.lausevic.stow.ui.components.ButtonStyle
 import rs.lausevic.stow.ui.components.ItemGroup
 import rs.lausevic.stow.ui.components.MicroLabel
@@ -98,7 +100,7 @@ fun ExportSheet(
             scope.launch {
                 runCatching {
                     withContext(Dispatchers.IO) {
-                        context.contentResolver.openOutputStream(uri)?.use { out ->
+                        context.contentResolver.openOutputStream(uri, "wt")?.use { out ->
                             file.inputStream().use { it.copyTo(out) }
                         } ?: error(uri.toString())
                     }
@@ -166,136 +168,121 @@ fun ExportSheet(
         }
     }
 
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(Color(0x85101211))
-            .clickable(onClick = onDismiss),
-        contentAlignment = Alignment.BottomCenter,
-    ) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.navigationBars)
-                .clip(StowShapes.sheet)
-                .background(MaterialTheme.colorScheme.surface)
-                .padding(horizontal = 18.dp, vertical = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(stringResource(R.string.export_title), style = MaterialTheme.typography.headlineSmall)
+    StowSheet(onDismiss = onDismiss, spacing = 12.dp) {
+        Text(stringResource(R.string.export_title), style = MaterialTheme.typography.headlineSmall)
 
-            if (travellers.isNotEmpty()) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    MicroLabel(stringResource(R.string.export_who))
-                    SegmentedControl(
-                        options = whoOptions,
-                        selected = who,
-                        label = { traveller ->
-                            traveller?.let { stringResource(R.string.export_who_one, it.name) }
-                                ?: stringResource(R.string.traveller_everyone)
-                        },
-                        onSelect = { who = it },
-                    )
-                }
-            }
-
+        if (travellers.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                MicroLabel(stringResource(R.string.export_which_list))
+                MicroLabel(stringResource(R.string.export_who))
                 SegmentedControl(
-                    options = listOf(false, true),
-                    selected = mode,
-                    label = {
-                        stringResource(if (it) R.string.trip_mode_returning else R.string.trip_mode_packing)
+                    options = whoOptions,
+                    selected = who,
+                    label = { traveller ->
+                        traveller?.let { stringResource(R.string.export_who_one, it.name) }
+                            ?: stringResource(R.string.traveller_everyone)
                     },
-                    onSelect = { mode = it },
+                    onSelect = { who = it },
                 )
             }
+        }
 
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                MicroLabel(stringResource(R.string.export_grouping))
-                SegmentedControl(
-                    options = PdfExporter.Grouping.entries,
-                    selected = grouping,
-                    label = {
-                        stringResource(
-                            if (it == PdfExporter.Grouping.SECTION) {
-                                R.string.group_by_section
-                            } else {
-                                R.string.group_by_bag
-                            },
-                        )
-                    },
-                    onSelect = { grouping = it },
-                )
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                MicroLabel(stringResource(R.string.export_page_format))
-                SegmentedControl(
-                    options = PdfExporter.PageFormat.entries,
-                    selected = pageFormat,
-                    label = {
-                        stringResource(
-                            if (it == PdfExporter.PageFormat.PHONE) {
-                                R.string.export_page_phone
-                            } else {
-                                R.string.export_page_a4
-                            },
-                        )
-                    },
-                    onSelect = { pageFormat = it },
-                )
-                MicroLabel(stringResource(R.string.export_page_format_note))
-            }
-
-            ItemGroup {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clickable { includeToBuy = !includeToBuy }
-                        .padding(vertical = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(11.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    StateBox(
-                        status = if (includeToBuy) PackStatus.PACKED else PackStatus.TO_PACK,
-                        kind = ItemKind.ITEM,
-                    )
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            stringResource(R.string.export_include_to_buy),
-                            style = MaterialTheme.typography.titleSmall,
-                        )
-                        MicroLabel(
-                            stringResource(R.string.export_include_to_buy_note),
-                            Modifier.padding(top = 2.dp),
-                        )
-                    }
-                }
-            }
-
-            Text(
-                text = stringResource(R.string.export_interactive_note),
-                style = MaterialTheme.typography.bodySmall,
-                color = c.ink2,
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            MicroLabel(stringResource(R.string.export_which_list))
+            SegmentedControl(
+                options = listOf(false, true),
+                selected = mode,
+                label = {
+                    stringResource(if (it) R.string.trip_mode_returning else R.string.trip_mode_packing)
+                },
+                onSelect = { mode = it },
             )
+        }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StowButton(
-                    text = stringResource(R.string.export_save),
-                    onClick = { export(share = false) },
-                    style = ButtonStyle.GHOST,
-                    enabled = !working,
-                    modifier = Modifier.weight(1f),
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            MicroLabel(stringResource(R.string.export_grouping))
+            SegmentedControl(
+                options = PdfExporter.Grouping.entries,
+                selected = grouping,
+                label = {
+                    stringResource(
+                        if (it == PdfExporter.Grouping.SECTION) {
+                            R.string.group_by_section
+                        } else {
+                            R.string.group_by_bag
+                        },
+                    )
+                },
+                onSelect = { grouping = it },
+            )
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            MicroLabel(stringResource(R.string.export_page_format))
+            SegmentedControl(
+                options = PdfExporter.PageFormat.entries,
+                selected = pageFormat,
+                label = {
+                    stringResource(
+                        if (it == PdfExporter.PageFormat.PHONE) {
+                            R.string.export_page_phone
+                        } else {
+                            R.string.export_page_a4
+                        },
+                    )
+                },
+                onSelect = { pageFormat = it },
+            )
+            MicroLabel(stringResource(R.string.export_page_format_note))
+        }
+
+        ItemGroup {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable { includeToBuy = !includeToBuy }
+                    .groupInset()
+                    .padding(vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(11.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                StateBox(
+                    status = if (includeToBuy) PackStatus.PACKED else PackStatus.TO_PACK,
+                    kind = ItemKind.ITEM,
                 )
-                StowButton(
-                    text = stringResource(R.string.export_send),
-                    onClick = { export(share = true) },
-                    style = ButtonStyle.ACCENT,
-                    enabled = !working,
-                    modifier = Modifier.weight(1f),
-                )
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        stringResource(R.string.export_include_to_buy),
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                    MicroLabel(
+                        stringResource(R.string.export_include_to_buy_note),
+                        Modifier.padding(top = 2.dp),
+                    )
+                }
             }
+        }
+
+        Text(
+            text = stringResource(R.string.export_interactive_note),
+            style = MaterialTheme.typography.bodySmall,
+            color = c.ink2,
+        )
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StowButton(
+                text = stringResource(R.string.export_save),
+                onClick = { export(share = false) },
+                style = ButtonStyle.GHOST,
+                enabled = !working,
+                modifier = Modifier.weight(1f),
+            )
+            StowButton(
+                text = stringResource(R.string.export_send),
+                onClick = { export(share = true) },
+                style = ButtonStyle.ACCENT,
+                enabled = !working,
+                modifier = Modifier.weight(1f),
+            )
         }
     }
 }

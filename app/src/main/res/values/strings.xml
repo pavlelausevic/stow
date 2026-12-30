@@ -12,33 +12,25 @@
     <string name="nav_settings">Settings</string>
     <string name="action_back">Back</string>
     <string name="action_search">Search</string>
-    <string name="action_sort">Sort</string>
-    <string name="action_more">More</string>
     <string name="action_add">Add</string>
     <string name="action_save">Save</string>
     <string name="action_cancel">Cancel</string>
     <string name="action_ok">OK</string>
     <string name="action_edit">Edit</string>
-    <string name="action_archive">Archive</string>
-    <string name="action_delete">Delete</string>
-    <string name="action_undo">Undo</string>
-    <string name="action_close">Close</string>
-    <string name="action_share">Share</string>
 
     <!-- Trips -->
     <string name="trips_title">Trips</string>
-    <string name="trips_subtitle">%1$d active · %2$d archived</string>
+    <string name="trips_subtitle">%1$s · %2$s</string>
     <string name="trips_empty_title">No trips yet</string>
     <string name="trips_empty_body">The catalogue is already stocked — %1$d items and %2$d tasks arrived on first launch. All that is missing is a destination and a number of nights.</string>
     <string name="trips_empty_action">Create a trip</string>
-    <string name="trips_empty_secondary">or look through the catalogue</string>
+    <string name="trips_empty_secondary">Or look through the catalogue</string>
     <string name="trips_progress">%1$d/%2$d packed</string>
     <string name="trips_to_buy_count">%1$d to buy</string>
-    <string name="trips_created_recently">created recently</string>
-    <string name="trips_archived">archived</string>
+    <string name="trips_created_recently">Created recently</string>
+    <string name="trips_archived">Archived</string>
+    <string name="trips_closed">Closed</string>
     <string name="trips_left_behind_count">%1$d left behind</string>
-    <string name="trips_returned_on">returned %1$s</string>
-    <string name="trips_nights">%1$d nights</string>
 
     <!-- Trip detail -->
     <string name="trip_mode_packing">Packing</string>
@@ -47,8 +39,6 @@
     <string name="trip_returned_progress">%1$d/%2$d returned</string>
     <string name="filter_all">All</string>
     <string name="filter_to_buy">To buy</string>
-    <string name="filter_to_pack">To pack</string>
-    <string name="filter_packed">Packed</string>
     <string name="group_by_section">By section</string>
     <string name="group_by_bag">By bag</string>
     <string name="group_by_traveller">By traveller</string>
@@ -60,6 +50,7 @@
     <string name="trip_add_section">Section</string>
     <string name="trip_add_kind">Kind</string>
     <string name="trip_add_done">Added</string>
+    <string name="trip_add_already">Already on this trip</string>
     <string name="trip_view_options">View</string>
     <string name="trip_grouping">Grouping</string>
     <string name="trip_assign">Assign traveller</string>
@@ -67,17 +58,12 @@
     <string name="trip_reorder_done">Done</string>
     <string name="trip_reorder_hint">Drag by the handle</string>
     <string name="trip_reorder_only_sections">Reordering needs the section view</string>
-    <string name="trip_tidy_explained">Move packed items to the bottom, once</string>
-    <string name="trip_uncheck_all">Uncheck everything</string>
-    <string name="trip_complete_section">Complete section</string>
-    <string name="trip_assign_section">Assign section</string>
     <string name="trip_finish">Finish trip</string>
     <string name="trip_export_pdf">Export as PDF</string>
     <string name="trip_add_item">Add item</string>
     <string name="trip_search_hint">Search this trip</string>
-    <string name="trip_suggestions">You often bring</string>
     <string name="trip_empty_title">Nothing on this list</string>
-    <string name="trip_empty_body">An empty trip is a fine starting point. Add a section, or pull items in from the catalogue.</string>
+    <string name="trip_empty_body">An empty trip is a fine starting point. Add items one by one; the ones you type can join the catalogue.</string>
     <string name="trip_filter_empty_title">Nothing matches</string>
     <string name="trip_filter_empty_body">No item on this trip is in that state right now.</string>
     <string name="trip_search_empty_body">Nothing on this trip is called that. Diacritics do not matter.</string>
@@ -87,9 +73,6 @@
     <string name="state_to_buy">To buy</string>
     <string name="state_packed">Packed</string>
     <string name="state_returned">Returned</string>
-    <string name="state_mark_to_buy">Mark as to buy</string>
-    <string name="state_bought">Bought</string>
-    <string name="a11y_item_state">%1$s, %2$s</string>
 
     <!-- Bags -->
     <string name="bag_checked">Checked</string>
@@ -103,13 +86,6 @@
     <string name="accommodation_camping">Camping</string>
     <string name="accommodation_family">Family</string>
 
-    <!-- Activities -->
-    <string name="activity_beach">Beach</string>
-    <string name="activity_hiking">Hiking</string>
-    <string name="activity_business">Business</string>
-    <string name="activity_driving">Driving</string>
-    <string name="activity_gym">Gym</string>
-    <string name="activity_formal">Formal dinner</string>
 
     <!-- Wizard -->
     <string name="wizard_title">New trip</string>
@@ -118,61 +94,40 @@
     <string name="wizard_destination">Destination</string>
     <string name="wizard_accommodation">Accommodation</string>
     <string name="wizard_nights">Nights</string>
-    <string name="wizard_travellers">Travellers</string>
     <string name="wizard_activities">Activities</string>
-    <string name="wizard_dates">Dates</string>
-    <string name="wizard_start_date">Start</string>
-    <string name="wizard_end_date">End</string>
     <string name="wizard_no_dates">No dates yet</string>
-    <string name="wizard_rules_preview">Rules that will apply</string>
+    <string name="wizard_rules_preview">What goes on the list</string>
     <string name="wizard_back">Back</string>
     <string name="wizard_next">Next</string>
     <string name="wizard_compose">Compose the list</string>
-    <string name="wizard_source">Start from</string>
-    <string name="wizard_source_template">A template</string>
-    <string name="wizard_source_trip">A past trip</string>
-    <string name="wizard_source_empty">Empty</string>
 
     <!-- Why is this here -->
     <string name="why_title">Why is this here?</string>
-    <string name="why_body">%1$s was not in the template. One wizard rule added it.</string>
-    <string name="why_rule">Rule</string>
-    <string name="why_remove">Remove item</string>
+    <string name="why_body">“%1$s” came from the default contents.</string>
     <string name="why_manual">You added this item yourself, so no rule applies.</string>
-    <string name="why_template">This item came from the template you started with.</string>
 
     <!-- Rule explanations -->
-    <string name="rule_accommodation_apartment">In an apartment you cook, so the kitchen and cleaning sections come along.</string>
-    <string name="rule_accommodation_hotel">A hotel supplies towels, a hairdryer and shower gel, so those stay home.</string>
-    <string name="rule_nights_gte5">From five nights on, clothing gets rotated, so a maintenance section is added. For shorter trips it is not.</string>
-    <string name="rule_nights_gte14">Past two weeks you wash rather than pack, so underwear and socks switch to a fixed ten with a mid-trip laundry plan.</string>
-    <string name="rule_activity_beach">You picked the beach.</string>
-    <string name="rule_activity_hiking">You picked hiking.</string>
-    <string name="rule_activity_business">You picked business.</string>
-    <string name="rule_activity_driving">You picked driving.</string>
-    <string name="rule_activity_gym">You picked the gym.</string>
-    <string name="rule_activity_formal">You picked a formal dinner.</string>
-    <string name="rule_core">Part of the core list that travels everywhere.</string>
+    <string name="rule_nights_gte5">Goes on trips of five nights or more.</string>
+    <string name="rule_nights_gte14">Goes on trips of 14 nights or more.</string>
+    <string name="rule_core">On every trip: the Always group.</string>
 
     <!-- Quantity rules -->
-    <string name="quantity_fixed">Fixed · %1$d</string>
-    <string name="quantity_unspecified">Unspecified</string>
     <string name="quantity_per_nights">%1$d per night</string>
     <string name="quantity_per_nights_n">1 per %1$d nights</string>
-    <string name="quantity_plus">, +%1$d</string>
+    <string name="quantity_per_day">%1$d per day</string>
+    <string name="quantity_plus">, %1$d spare</string>
     <string name="quantity_cap">, max %1$d</string>
 
     <!-- Catalogue -->
     <string name="catalogue_title">Catalogue</string>
-    <string name="catalogue_subtitle">%1$d items · %2$d tasks</string>
+    <string name="catalogue_subtitle">%1$s · %2$s</string>
     <string name="catalogue_sort_most_used">Most used</string>
     <string name="catalogue_sort_unused">Unused over a year</string>
     <string name="catalogue_sort_alphabetical">A to Z</string>
-    <string name="catalogue_filter_tasks">Tasks</string>
-    <string name="catalogue_used_times">used %1$d×</string>
+    <string name="catalogue_used_times">Used %1$d×</string>
     <string name="catalogue_last_used">last %1$s</string>
-    <string name="catalogue_never_used">never used</string>
-    <string name="catalogue_left_behind">left behind %1$d×</string>
+    <string name="catalogue_never_used">Never used</string>
+    <string name="catalogue_left_behind">Left behind %1$d×</string>
     <string name="catalogue_empty_title">The catalogue is empty</string>
     <string name="catalogue_empty_body">This should not happen — the seed runs on first launch. Import a backup, or add the first item by hand.</string>
     <string name="catalogue_unused_empty_title">Nothing gathering dust</string>
@@ -181,7 +136,6 @@
     <string name="catalogue_field_name">Name</string>
     <string name="catalogue_field_kind">Kind</string>
     <string name="catalogue_field_bag">Bag</string>
-    <string name="catalogue_field_quantity">Quantity</string>
     <string name="catalogue_field_section">Section</string>
     <string name="catalogue_field_note">Note</string>
     <string name="catalogue_field_photo">Photo</string>
@@ -190,41 +144,28 @@
     <string name="catalogue_photo_remove">Remove photo</string>
     <string name="catalogue_kind_item">Item</string>
     <string name="catalogue_kind_task">Task</string>
-    <string name="catalogue_archived">Archived</string>
-    <string name="catalogue_restore">Restore</string>
-    <string name="catalogue_archive_explained">Archiving keeps it out of new trips. Trips that already reference it stay intact — nothing is ever hard-deleted.</string>
 
     <!-- Fuzzy match -->
     <string name="fuzzy_title">Already in the catalogue?</string>
     <string name="fuzzy_body">These look close to “%1$s”. Adding a near-duplicate is how a catalogue turns into a mess.</string>
     <string name="fuzzy_use_existing">Use this one</string>
-    <string name="fuzzy_add_anyway">Add as new anyway</string>
 
     <!-- Travellers -->
-    <string name="travellers_title">Travellers</string>
     <string name="traveller_shared">Shared</string>
-    <string name="traveller_add">Add traveller</string>
-    <string name="traveller_name">Name</string>
     <string name="traveller_everyone">Everyone</string>
-    <string name="travellers_empty_title">No travellers</string>
-    <string name="travellers_empty_body">Two entries are seeded on first launch. Add one back to assign items again.</string>
 
     <!-- Shopping -->
     <string name="shopping_title">Shopping</string>
-    <string name="shopping_subtitle">%1$d items · %2$d trips</string>
+    <string name="shopping_subtitle">%1$s · %2$s</string>
     <string name="shopping_empty_title">Nothing to buy</string>
     <string name="shopping_empty_body">Nothing across your active trips is marked as to buy. Long-press an item on a trip to put it here.</string>
-    <string name="shopping_bought_note">bought · back on the packing list</string>
-    <string name="shopping_export">Export the list</string>
 
     <!-- Return mode -->
     <string name="return_title">Trip complete</string>
     <string name="return_summary_returned">Returned</string>
     <string name="return_left_behind">Left behind</string>
     <string name="return_left_behind_none">Everything came home.</string>
-    <string name="return_first_time">first time</string>
-    <string name="return_now_total">now %1$d times in total</string>
-    <string name="return_writeback">Both go into the catalogue as a forgetting counter. From the next trip on, they sit at the top of the return section.</string>
+    <string name="return_writeback">What you left behind goes into the catalogue as a forgetting counter and, from the next trip on, sits at the top of the return section.</string>
     <string name="return_close_trip">Close the trip</string>
     <string name="return_empty_title">Nothing to collect</string>
     <string name="return_empty_body">Nothing on this trip was packed, so there is nothing to bring home yet.</string>
@@ -241,7 +182,6 @@
     <string name="export_page_format_note">A phone page fits the screen; A4 is for printing</string>
     <string name="export_include_to_buy">Include items to buy</string>
     <string name="export_include_to_buy_note">Adds a separate block at the end</string>
-    <string name="export_summary">%1$d items · %2$d pages</string>
     <string name="export_interactive_note">The checkboxes are real form fields — they tick in any reader.</string>
     <string name="export_save">Save</string>
     <string name="export_send">Send</string>
@@ -264,11 +204,9 @@
     <string name="settings_sort_checked">Sort packed to the bottom</string>
     <string name="settings_sort_checked_note">Only on the “Tidy up” action, never while you tap</string>
     <string name="settings_export">Export all data</string>
-    <string name="settings_export_note">JSON · the only backup that exists</string>
+    <string name="settings_export_note">JSON · the only backup that exists, without photos</string>
     <string name="settings_import">Import</string>
     <string name="settings_import_note">Adds, never deletes</string>
-    <string name="settings_travellers">Travellers</string>
-    <string name="settings_catalogue">Manage catalogue</string>
     <string name="settings_source">Source on GitHub</string>
     <string name="settings_source_note">Opens a browser · no network permission</string>
     <string name="settings_licences">Licences</string>
@@ -287,31 +225,18 @@
     <string name="widget_description">Progress on the current trip and what is still unpacked.</string>
     <string name="widget_no_trip">No active trip</string>
     <string name="widget_nothing_left">All packed</string>
-    <string name="widget_more_items">and %1$d more</string>
     <string name="shortcut_new_trip_short">New trip</string>
     <string name="shortcut_new_trip_long">Start a new trip</string>
     <string name="shortcut_shopping_short">Shopping</string>
     <string name="shortcut_shopping_long">Open the shopping list</string>
 
     <!-- Errors and confirmations -->
-    <string name="error_name_required">A name is needed.</string>
     <string name="error_nights_range">Nights must be between 1 and 365.</string>
-    <string name="error_quantity_positive">Quantity must be at least 1.</string>
-    <string name="deleted_with_undo">Deleted “%1$s”</string>
-    <string name="section_deleted_with_undo">Deleted section “%1$s”</string>
 
     <!-- Plurals -->
-    <plurals name="items_count">
-        <item quantity="one">%1$d item</item>
-        <item quantity="other">%1$d items</item>
-    </plurals>
     <plurals name="nights_count">
         <item quantity="one">%1$d night</item>
         <item quantity="other">%1$d nights</item>
-    </plurals>
-    <plurals name="trips_count">
-        <item quantity="one">%1$d trip</item>
-        <item quantity="other">%1$d trips</item>
     </plurals>
     <string name="licences_subtitle">What is third-party, and under which licence</string>
     <string name="licences_intro">Stow has few dependencies on purpose, so this list is short enough to read. It is written by hand rather than generated: a generator would print thirty transitive AndroidX artefacts, and the question this screen answers is what is third-party, not what is on the classpath.</string>
@@ -322,4 +247,127 @@
     <string name="settings_language_serbian">Srpski</string>
     <string name="settings_language_english">English</string>
     <string name="settings_language_note_old">On Android 12 and older the language follows the phone.</string>
+    <string name="action_undo">Undo</string>
+    <string name="trips_archive_header">Archive</string>
+    <string name="trips_trash_header">Trash</string>
+    <string name="trips_trashed">Trip moved to the trash</string>
+    <string name="trash_restore">Restore</string>
+    <string name="trash_delete_forever">Delete for good</string>
+    <string name="trash_delete_confirm_title">Delete “%1$s” for good?</string>
+    <string name="trash_delete_confirm_body">This cannot be undone.</string>
+    <string name="trash_sheet_body">A trip stays in the trash for 30 days, then it is deleted for good.</string>
+    <string name="trip_menu_trip">Trip</string>
+    <string name="trip_edit">Edit trip</string>
+    <string name="trip_copy">Copy trip</string>
+    <string name="trip_archive">Archive</string>
+    <string name="trip_unarchive">Back from the archive</string>
+    <string name="trip_trash">Move to the trash</string>
+    <string name="trip_archived_done">Trip archived</string>
+    <string name="trip_unarchived_done">Trip is back among active trips</string>
+    <string name="trip_edit_title">Edit trip</string>
+    <string name="trip_copy_title">Copy of the trip</string>
+    <string name="trip_copy_note">Same list, nothing ticked.</string>
+    <string name="trip_copy_create">Create the copy</string>
+    <string name="trip_edit_note">The list stays as it is.</string>
+    <string name="recalc_title">Recount the per-night items?</string>
+    <string name="recalc_yes">Recount</string>
+    <string name="recalc_no">Keep the counts</string>
+    <string name="wizard_leave_title">Leave the new trip?</string>
+    <string name="wizard_no_dates_hint">Without a number of nights the trip has no dates.</string>
+    <string name="wizard_dates_summary">%1$s to %2$s</string>
+    <string name="wizard_create_empty">Create it empty</string>
+    <string name="wizard_empty_list">Empty list</string>
+    <string name="wizard_empty_list_note">Nothing is added; you fill it in</string>
+    <string name="wizard_empty_preview">Nothing yet. You add everything on the trip.</string>
+    <string name="wizard_preview_note">What goes in each group is set in Settings, Default contents.</string>
+    <string name="calendar_previous">Previous month</string>
+    <string name="calendar_next">Next month</string>
+    <string name="unsaved_title">Save the changes?</string>
+    <string name="unsaved_body_cannot_save">There is not enough to save yet.</string>
+    <string name="unsaved_save">Save</string>
+    <string name="unsaved_discard">Discard</string>
+    <string name="unsaved_keep">Keep editing</string>
+    <string name="group_always">Always</string>
+    <string name="group_nights">%1$d nights or more</string>
+    <string name="rule_accommodation">Goes with the accommodation: %1$s.</string>
+    <string name="rule_activity">Goes with the activity: %1$s.</string>
+    <string name="why_defaults">Came from the default contents.</string>
+    <string name="why_change">What goes where is set in Settings, Default contents.</string>
+    <string name="settings_group_lists">Lists</string>
+    <string name="settings_defaults">Default contents</string>
+    <string name="settings_defaults_note">What the wizard puts on a new trip</string>
+    <string name="settings_group_travellers">Travellers</string>
+    <string name="settings_add_traveller">Add a traveller</string>
+    <string name="settings_soon">Soon</string>
+    <string name="settings_travellers_locked">Trips for several people come in a later version.</string>
+    <string name="defaults_subtitle">What goes on a new trip</string>
+    <string name="defaults_group_stay">Accommodation</string>
+    <string name="defaults_group_length">Trip length</string>
+    <string name="defaults_group_activities">Activities</string>
+    <string name="defaults_add_activity">New activity</string>
+    <string name="defaults_activity_name">Activity name</string>
+    <string name="defaults_rename">Rename</string>
+    <string name="defaults_delete_activity">Delete activity</string>
+    <string name="defaults_delete_activity_confirm">Delete “%1$s”? Its items stay in the catalogue.</string>
+    <string name="defaults_items_empty_title">Nothing in this group</string>
+    <string name="defaults_items_empty_body">Choose items from the catalogue, including the ones you added yourself.</string>
+    <string name="defaults_pick">Choose items</string>
+    <string name="defaults_search">Search the catalogue</string>
+    <string name="defaults_always_note">Goes on every trip, whatever you answer</string>
+    <string name="defaults_saved">Group saved</string>
+    <string name="add_to_catalogue_title">Add “%1$s” to the catalogue too?</string>
+    <string name="add_to_catalogue_body">Then it can go into the default contents and onto later trips.</string>
+    <string name="add_to_catalogue_yes">Add to the catalogue</string>
+    <string name="add_to_catalogue_no">Only this trip</string>
+    <string name="date_pattern_day">EEE d MMM</string>
+    <plurals name="items_count">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
+    <plurals name="tasks_count">
+        <item quantity="one">%1$d task</item>
+        <item quantity="other">%1$d tasks</item>
+    </plurals>
+    <plurals name="trips_count">
+        <item quantity="one">%1$d trip</item>
+        <item quantity="other">%1$d trips</item>
+    </plurals>
+    <plurals name="trips_active_count">
+        <item quantity="one">%1$d active</item>
+        <item quantity="other">%1$d active</item>
+    </plurals>
+    <plurals name="trips_archived_count">
+        <item quantity="one">%1$d archived</item>
+        <item quantity="other">%1$d archived</item>
+    </plurals>
+    <plurals name="calendar_marked_days">
+        <item quantity="one">Tap the day you leave · %1$d day marked</item>
+        <item quantity="other">Tap the day you leave · %1$d days marked</item>
+    </plurals>
+    <plurals name="trash_days_left">
+        <item quantity="one">Deleted for good in %1$d day</item>
+        <item quantity="other">Deleted for good in %1$d days</item>
+    </plurals>
+    <plurals name="recalc_body">
+        <item quantity="one">The count changes for %1$d item. Nothing else on the list is touched.</item>
+        <item quantity="other">The count changes for %1$d items. Nothing else on the list is touched.</item>
+    </plurals>
+    <string name="quantity_manual">set by hand</string>
+    <string name="quantity_change">Change quantity of %1$s</string>
+    <string name="quantity_suggested">Suggested: %1$d</string>
+    <string name="quantity_reset">Back to suggested</string>
+    <string name="recalc_yes_keep_manual">Recalculate, keep mine</string>
+    <string name="recalc_all">Recalculate all</string>
+    <string name="recalc_replace_manual">Use suggested</string>
+    <plurals name="recalc_manual_body">
+        <item quantity="one">%1$d quantity you set by hand would change too.</item>
+        <item quantity="other">%1$d quantities you set by hand would change too.</item>
+    </plurals>
+    <string name="item_mark_to_buy">Mark to buy</string>
+    <string name="item_unmark_to_buy">Remove “to buy”</string>
+    <string name="item_change_bag">Change bag</string>
+    <string name="item_remove">Remove</string>
+    <string name="item_removed">%1$s removed</string>
+    <string name="traveller_me">Me</string>
+    <string name="traveller_partner">Partner</string>
 </resources>
