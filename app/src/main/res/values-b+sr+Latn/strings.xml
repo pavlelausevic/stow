@@ -162,7 +162,7 @@
     <string name="return_summary_returned">Vraćeno</string>
     <string name="return_left_behind">Ostalo iza tebe</string>
     <string name="return_left_behind_none">Sve je došlo kući.</string>
-    <string name="return_writeback">Oba se upisuju u katalog kao brojač zaboravljanja. Od sledećeg putovanja stoje na vrhu sekcije za povratak.</string>
+    <string name="return_writeback">Ostavljeno se upisuje u katalog kao brojač zaboravljanja i od sledećeg putovanja stoji na vrhu sekcije za povratak.</string>
     <string name="return_close_trip">Zatvori putovanje</string>
     <string name="return_empty_title">Nema šta da se pokupi</string>
     <string name="return_empty_body">Ništa sa ovog putovanja nije spakovano, pa još nema šta da se nosi kući.</string>

@@ -165,7 +165,7 @@
     <string name="return_summary_returned">Returned</string>
     <string name="return_left_behind">Left behind</string>
     <string name="return_left_behind_none">Everything came home.</string>
-    <string name="return_writeback">Both go into the catalogue as a forgetting counter. From the next trip on, they sit at the top of the return section.</string>
+    <string name="return_writeback">What you left behind goes into the catalogue as a forgetting counter and, from the next trip on, sits at the top of the return section.</string>
     <string name="return_close_trip">Close the trip</string>
     <string name="return_empty_title">Nothing to collect</string>
     <string name="return_empty_body">Nothing on this trip was packed, so there is nothing to bring home yet.</string>
