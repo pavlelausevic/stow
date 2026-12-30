@@ -62,7 +62,11 @@ object TripEdit {
         }
     }
 
-    /** Primena prihvaćenih izmena; `ruleArgs` pamti noći po kojima je broj izračunat. */
+    /**
+     * Primena prihvaćenih izmena; `ruleArgs` pamti noći po kojima je broj izračunat. Ručna
+     * stavka koja ostaje ("moje ostaju") zadržava broj, ali dobija novo pravilo, pa je
+     * "Vrati na predloženo" posle toga tačno.
+     */
     fun apply(
         items: List<TripItemEntity>,
         changes: List<Change>,
@@ -70,19 +74,17 @@ object TripEdit {
         now: Long,
         choice: Recalculation = Recalculation.AUTOMATIC,
     ): List<TripItemEntity> {
-        val accepted = when (choice) {
-            Recalculation.NONE -> emptyList()
-            Recalculation.AUTOMATIC -> changes.filterNot { it.manual }
-            Recalculation.ALL -> changes
-        }.associateBy { it.itemId }
+        if (choice == Recalculation.NONE) return emptyList()
+        val byId = changes.associateBy { it.itemId }
         return items.mapNotNull { item ->
-            val change = accepted[item.id] ?: return@mapNotNull null
-            item.copy(
+            val change = byId[item.id] ?: return@mapNotNull null
+            val ruled = item.copy(rulePer = change.rule.per, rulePlus = change.rule.plus, ruleCap = change.rule.cap)
+            if (change.manual && choice != Recalculation.ALL) {
+                return@mapNotNull ruled.takeIf { it != item }?.copy(updatedAt = now)
+            }
+            ruled.copy(
                 quantityCount = change.to,
                 quantityManual = false,
-                rulePer = change.rule.per,
-                rulePlus = change.rule.plus,
-                ruleCap = change.rule.cap,
                 ruleArgs = if (item.ruleId != null) nights?.let { """{"nights":$it}""" } else item.ruleArgs,
                 updatedAt = now,
             )

@@ -277,6 +277,16 @@ class SeedAndTransferTest {
         assertEquals(10, socks())
         trips.editTrip(tripId, "Staro", null, start, start + 20, TripEdit.Recalculation.AUTOMATIC)
         assertEquals(22, socks())
+
+        // "Preračunaj, moje ostaju": ručni broj ostaje, a predlog je po novom pravilu.
+        val oldTrip = composer.compose(
+            TripComposer.Request("Ručno", null, start, start + 3, Accommodation.APARTMENT, emptyList()),
+        )
+        val row = trips.items(oldTrip).first { it.catalogItemId == socksId }
+        db.tripDao().updateItem(row.copy(rulePlus = 1, ruleCap = 10, quantityCount = 12, quantityManual = true))
+        trips.editTrip(oldTrip, "Ručno", null, start, start + 14, TripEdit.Recalculation.AUTOMATIC)
+        assertEquals(12, socks(oldTrip))
+        assertEquals(16, trips.suggestedQuantity(row.id))
     }
 
     @Test

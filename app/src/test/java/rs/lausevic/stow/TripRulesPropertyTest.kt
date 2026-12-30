@@ -168,9 +168,13 @@ class TripRulesPropertyTest {
                         val choice = TripEdit.Recalculation.entries[random.next(3)]
                         val updated = TripEdit.apply(listOf(item), changes, after, 5, choice).singleOrNull()
                         if (item.quantityManual && choice != TripEdit.Recalculation.ALL) {
-                            assertEquals("$why: ručni broj pregažen", null, updated)
+                            assertTrue(
+                                "$why: ručni broj pregažen",
+                                updated == null || updated.quantityManual && updated.quantityCount == item.quantityCount,
+                            )
+                        } else if (updated != null) {
+                            assertTrue(why, !updated.quantityManual)
                         }
-                        if (updated != null) assertTrue(why, !updated.quantityManual)
                         item = updated ?: item
                         nights = after
                     }
