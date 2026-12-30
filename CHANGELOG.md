@@ -24,6 +24,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Press highlight covers the whole row, and dates no longer show a rectangular frame.
 - Backups and seed updates no longer lose data or duplicate items; dates follow the app language; plural forms in Serbian.
 
+### Known limitations (planned for later)
+- Tapping the circle on the widget opens the app; it does not tick the item off.
+- On narrow screens the "Add item" button can be shortened to "Add" (in Serbian "Dodaj") when "Tidy up" is shown.
+
 ## [1.0] — unreleased
 
 First version.
